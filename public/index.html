@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0ea5e9" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <title>Luqman Transfer — 3D Pro 4K 60fps &amp; Multi-File Hub</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #020617;
+      color: #f8fafc;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    #bg-3d {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .app-layer {
+      position: relative;
+      z-index: 10;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .glass-pro {
+      background: rgba(9, 14, 28, 0.72);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+    }
+    .drop-active {
+      border-color: #38bdf8 !important;
+      background: rgba(56, 189, 248, 0.14) !important;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-6">
+  <div id="bg-3d"></div>
+
+  <div class="app-layer max-w-5xl mx-auto space-y-5">
+    <header class="glass-pro rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-sky-400/25">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-sky-500/20">
+          LT
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-black text-white tracking-tight">Luqman Transfer</h1>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/35 font-extrabold tracking-wider">PRO 3D</span>
+            <span id="mode-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">Checking...</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-300">Multiple 4K 60fps Videos, Photos &amp; Files (2 GB/file) &bull; Zero Compression</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btn-install-app" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 hover:brightness-105 text-slate-950 font-black text-xs cursor-pointer transition shadow-md">
+          📲 Install Mobile App
+        </button>
+        <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10">
+          <button id="tab-send" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-400 text-slate-950 cursor-pointer transition">Send / Upload</button>
+          <button id="tab-receive" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition">Open Code / Link</button>
+        </div>
+      </div>
+    </header>
+
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs shadow-2xl"></div>
+
+    <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+      <div class="glass-pro rounded-2xl p-5 max-w-md w-full space-y-3 border border-amber-400/35">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-black text-white">Install Luqman Transfer App</h3>
+          <button id="btn-close-modal" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer">✕</button>
+        </div>
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Apne mobile mein **Luqman Transfer** ko full app ki tarah install karne ke liye:
+        </p>
+        <ul class="text-xs text-slate-200 space-y-1.5 list-disc pl-4">
+          <li><strong>Android (Chrome):</strong> Menu (⋮) &rarr; <strong>Add to Home screen / Install app</strong>.</li>
+          <li><strong>iPhone (Safari):</strong> Share button &rarr; <strong>Add to Home Screen</strong>.</li>
+        </ul>
+        <button id="btn-modal-ok" class="w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">Got It</button>
+      </div>
+    </div>
+
+    <!-- SEND VIEW -->
+    <section id="view-send" class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+      <div class="lg:col-span-3 glass-pro rounded-2xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-sm font-extrabold text-white">1. Multiple Files / Media Chuno (2 GB/file)</h2>
+          <div class="flex flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/10">
+            <button data-type="files" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-slate-950 cursor-pointer">Photos / 4K Videos / Files</button>
+            <button data-type="code" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">Code</button>
+            <button data-type="message" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">Message</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Title / Folder Name (Optional)</label>
+          <input id="input-title" type="text" placeholder="e.g. Wedding 4K 60fps Videos &amp; Photos / Project Files" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <div id="media-box" class="space-y-3">
+          <div id="dropzone" class="border-2 border-dashed border-slate-600/80 rounded-2xl p-6 text-center cursor-pointer hover:border-sky-400 transition bg-slate-950/45">
+            <input id="file-input" type="file" multiple accept="*/*" class="hidden" />
+            <div class="text-3xl mb-1.5">⚡</div>
+            <p class="text-xs font-bold text-white">Jitni marzi Photos, 4K 60fps Videos, aur Files ek sath select karein!</p>
+            <p class="text-[11px] text-slate-400 mt-1">Click karke multiple files uthayein, drag &amp; drop karein ya Ctrl+V se paste karein</p>
+          </div>
+
+          <div id="queue-wrap" class="hidden bg-slate-950/80 rounded-xl border border-white/10 p-3 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span id="queue-summary" class="font-bold text-emerald-300">0 files selected</span>
+              <button id="btn-clear-queue" class="text-[11px] text-rose-300 hover:text-rose-200 font-semibold cursor-pointer">Clear All</button>
+            </div>
+            <div id="queue-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-[11px]"></div>
+          </div>
+        </div>
+
+        <div id="text-box" class="hidden space-y-2">
+          <div id="lang-row" class="flex items-center justify-between">
+            <label class="text-[11px] font-semibold text-slate-400" id="text-label">Code yahan paste karein:</label>
+            <select id="code-lang" class="px-2 py-1 rounded-lg bg-slate-950 border border-white/10 text-[11px] text-sky-300">
+              <option value="html">HTML / Web</option>
+              <option value="javascript">JavaScript</option>
+              <option value="python">Python</option>
+              <option value="text">Plain Text</option>
+            </select>
+          </div>
+          <textarea id="input-text" rows="7" placeholder="Apna code ya lamba message yahan paste karein..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-white/10 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400 mono"></textarea>
+        </div>
+
+        <div id="progress-wrap" class="hidden space-y-1">
+          <div class="flex justify-between text-[11px] font-bold text-sky-300">
+            <span>Uploading Original Quality...</span>
+            <span id="progress-text">0%</span>
+          </div>
+          <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-white/10">
+            <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <button id="btn-generate" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-400 via-indigo-400 to-amber-400 hover:brightness-105 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg shadow-sky-500/20 transition">
+          Upload All &amp; Generate Luqman Transfer Link
+        </button>
+      </div>
+
+      <div class="lg:col-span-2 space-y-4">
+        <div class="glass-pro rounded-2xl p-4 space-y-3 border border-emerald-400/25">
+          <h2 class="text-sm font-extrabold text-emerald-300">2. Share on WhatsApp / Any App</h2>
+
+          <div id="empty-result" class="text-xs text-slate-400 py-4 text-center bg-slate-950/50 rounded-xl border border-white/5">
+            Multiple files, 4K videos, code ya message upload karein — sabke liye ek hi <strong>LT-XXXX</strong> code aur WhatsApp link ban jayega.
+          </div>
+
+          <div id="result-box" class="hidden space-y-3">
+            <div class="bg-slate-950/90 rounded-xl p-3 border border-white/10 flex items-center justify-between">
+              <div>
+                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Transfer Code</div>
+                <div id="out-code" class="text-xl font-black text-amber-300 tracking-widest mono">LT-0000</div>
+              </div>
+              <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer">Copy Code</button>
+            </div>
+
+            <div class="bg-slate-950/90 rounded-xl p-3 border border-white/10 space-y-2">
+              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Direct Link</div>
+              <input id="out-link" type="text" readonly class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-sky-300 mono" />
+              <div class="grid grid-cols-2 gap-2">
+                <button id="btn-copy-link" class="py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-[11px] cursor-pointer">Copy Link</button>
+                <a id="btn-whatsapp" target="_blank" rel="noopener noreferrer" class="py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] text-center cursor-pointer">WhatsApp Share</a>
+              </div>
+              <button id="btn-test-open" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-[11px] cursor-pointer">Open &amp; Preview Here</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-pro rounded-2xl p-4 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-extrabold text-white">Recent Transfers</h3>
+            <span id="drop-count" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">0</span>
+          </div>
+          <div id="recent-list" class="space-y-1.5 max-h-52 overflow-y-auto pr-1 text-xs"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RECEIVE VIEW -->
+    <section id="view-receive" class="hidden space-y-4">
+      <div class="glass-pro rounded-2xl p-4 sm:p-5 space-y-3">
+        <h2 class="text-sm font-extrabold text-white">Code (`LT-XXXX`) ya Link Dalein</h2>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="input-lookup" type="text" placeholder="e.g. LT-4821 ya WhatsApp par mila link yahan paste karein..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 mono" />
+          <button id="btn-open-drop" class="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs cursor-pointer">
+            Open Transfer
+          </button>
+        </div>
+      </div>
+
+      <div id="viewer-card" class="hidden glass-pro rounded-2xl p-4 sm:p-5 space-y-3 border border-sky-400/25">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="view-badge" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">BUNDLE</span>
+              <span class="text-[10px] font-bold text-emerald-300">Original Quality (No Compression)</span>
+            </div>
+            <h3 id="view-title" class="text-sm sm:text-base font-black text-white mt-1">Title</h3>
+          </div>
+          <button id="btn-copy-content" class="hidden px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-xs cursor-pointer">Copy Text</button>
+        </div>
+        <div id="viewer-body" class="space-y-3"></div>
+      </div>
+
+      <div id="viewer-error" class="hidden glass-pro rounded-2xl p-4 text-xs text-rose-300 border border-rose-500/30">
+        Yeh code ya link nahi mila. Sahi `LT-XXXX` code check karein.
+      </div>
+    </section>
+
+    <footer class="text-center text-[11px] text-slate-400 pb-2">
+      &copy; 2026 <strong class="text-white">Luqman Transfer</strong> &mdash; Official 3D Multi-File, 4K 60fps &amp; 2 GB Sharing Platform
+    </footer>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. THREE.JS 3D QUANTUM DATA-TRANSFER HOLOGRAM BACKGROUND
+    // =========================================================================
+    let pulseBoost = 0;
+    (function init3DBackground() {
+      if (typeof THREE === 'undefined') return;
+      const container = document.getElementById('bg-3d');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x020617, 0.03);
+
+      const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 150);
+      camera.position.set(0, 1.5, 16);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const hub = new THREE.Group();
+      scene.add(hub);
+
+      const coreMesh = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(2.8, 2),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.25 })
+      );
+      hub.add(coreMesh);
+
+      const innerCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.5, 1),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true, transparent: true, opacity: 0.35 })
+      );
+      hub.add(innerCore);
+
+      const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
+      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.03, 8, 80), ringMat1);
+      ring1.rotation.x = Math.PI / 3;
+      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.025, 8, 80), new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.3 }));
+      ring2.rotation.y = Math.PI / 3;
+      const ring3 = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.02, 8, 80), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.22 }));
+      ring3.rotation.x = -Math.PI / 4;
+      hub.add(ring1, ring2, ring3);
+
+      const pCount = 280;
+      const pPos = new Float32Array(pCount * 3);
+      for (let i = 0; i < pCount; i++) {
+        pPos[i * 3] = (Math.random() - 0.5) * 32;
+        pPos[i * 3 + 1] = (Math.random() - 0.5) * 20;
+        pPos[i * 3 + 2] = (Math.random() - 0.5) * 20;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.11, transparent: true, opacity: 0.65 }));
+      scene.add(particles);
+
+      let mouseX = 0, mouseY = 0;
+      window.addEventListener('pointermove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 1.4;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 1.0;
+      });
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      let last = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        pulseBoost = Math.max(0, pulseBoost - dt * 1.8);
+        const spd = 1 + pulseBoost * 4;
+
+        coreMesh.rotation.y += dt * 0.22 * spd;
+        coreMesh.rotation.x += dt * 0.1 * spd;
+        innerCore.rotation.y -= dt * 0.4 * spd;
+        ring1.rotation.z += dt * 0.35 * spd;
+        ring2.rotation.x += dt * 0.28 * spd;
+        ring3.rotation.y -= dt * 0.2 * spd;
+        particles.rotation.y += dt * 0.05 * spd;
+
+        const scale = 1 + pulseBoost * 0.18;
+        hub.scale.set(scale, scale, scale);
+        hub.position.x += (mouseX - hub.position.x) * 0.04;
+        hub.position.y += (-mouseY - hub.position.y) * 0.04;
+
+        renderer.render(scene, camera);
+      }
+      requestAnimationFrame(animate);
+    })();
+
+    // =========================================================================
+    // 2. LUQMAN TRANSFER CORE LOGIC (MULTI-FILE, 4K 60FPS, 2 GB, WHATSAPP)
+    // =========================================================================
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+
+    const MAX_BYTES = 2 * 1024 * 1024 * 1024;
+    const state = {
+      serverMode: false,
+      activeType: 'files',
+      selectedFiles: [],
+      deferredPrompt: null,
+      drops: {}
+    };
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      state.deferredPrompt = e;
+    });
+    document.getElementById('btn-install-app').addEventListener('click', async () => {
+      if (state.deferredPrompt) {
+        state.deferredPrompt.prompt();
+        await state.deferredPrompt.userChoice;
+        state.deferredPrompt = null;
+      } else {
+        document.getElementById('install-modal').classList.remove('hidden');
+      }
+    });
+    document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('install-modal').classList.add('hidden'));
+    document.getElementById('btn-modal-ok').addEventListener('click', () => document.getElementById('install-modal').classList.add('hidden'));
+
+    function formatBytes(bytes) {
+      if (!bytes) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(i >= 2 ? 2 : 1)} ${units[i]}`;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    function copyText(txt) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
+      } else {
+        fallbackCopy(txt);
+      }
+      showToast('Copied!');
+    }
+
+    function fallbackCopy(txt) {
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+
+    async function initBackend() {
+      const badge = document.getElementById('mode-badge');
+      try {
+        const res = await fetch('/api/health');
+        if (res.ok) {
+          state.serverMode = true;
+          badge.textContent = 'Live Server (Multi-File • 4K 60fps)';
+          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold';
+          await loadServerDrops();
+          return;
+        }
+      } catch (e) {}
+      state.serverMode = false;
+      badge.textContent = 'Preview Mode';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold';
+      renderRecent(Object.values(state.drops).reverse());
+    }
+
+    async function loadServerDrops() {
+      try {
+        const res = await fetch('/api/drops');
+        const data = await res.json();
+        renderRecent(data.items || []);
+      } catch (e) {}
+    }
+
+    const tabSend = document.getElementById('tab-send');
+    const tabReceive = document.getElementById('tab-receive');
+    const viewSend = document.getElementById('view-send');
+    const viewReceive = document.getElementById('view-receive');
+
+    function switchTab(mode) {
+      const isSend = mode === 'send';
+      viewSend.classList.toggle('hidden', !isSend);
+      viewReceive.classList.toggle('hidden', isSend);
+      tabSend.className = isSend
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-400 text-slate-950 cursor-pointer transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition';
+      tabReceive.className = !isSend
+        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-400 text-slate-950 cursor-pointer transition'
+        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition';
+    }
+    tabSend.addEventListener('click', () => switchTab('send'));
+    tabReceive.addEventListener('click', () => switchTab('receive'));
+
+    const mediaBox = document.getElementById('media-box');
+    const textBox = document.getElementById('text-box');
+    const fileInput = document.getElementById('file-input');
+    const langRow = document.getElementById('lang-row');
+    const textLabel = document.getElementById('text-label');
+
+    document.querySelectorAll('.type-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeType = btn.dataset.type;
+        document.querySelectorAll('.type-btn').forEach((b) => {
+          b.className = b === btn
+            ? 'type-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-slate-950 cursor-pointer'
+            : 'type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer';
+        });
+        const isFiles = state.activeType === 'files';
+        mediaBox.classList.toggle('hidden', !isFiles);
+        textBox.classList.toggle('hidden', isFiles);
+        if (state.activeType === 'code') {
+          langRow.classList.remove('hidden');
+          textLabel.textContent = 'Code yahan paste karein:';
+        } else if (state.activeType === 'message') {
+          langRow.classList.add('hidden');
+          textLabel.textContent = 'Apna lamba message yahan likhein ya paste karein:';
+        }
+      });
+    });
+
+    const dropzone = document.getElementById('dropzone');
+    const queueWrap = document.getElementById('queue-wrap');
+    const queueList = document.getElementById('queue-list');
+    const queueSummary = document.getElementById('queue-summary');
+
+    function renderQueue() {
+      if (state.selectedFiles.length === 0) {
+        queueWrap.classList.add('hidden');
+        return;
+      }
+      queueWrap.classList.remove('hidden');
+      const totalBytes = state.selectedFiles.reduce((acc, f) => acc + f.size, 0);
+      queueSummary.textContent = `${state.selectedFiles.length} file(s) selected • Total ${formatBytes(totalBytes)}`;
+      queueList.innerHTML = state.selectedFiles.map((f, idx) => {
+        const icon = f.type.startsWith('video/') ? '🎬' : (f.type.startsWith('image/') ? '🖼️' : '📦');
+        return `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/5">
+            <div class="truncate text-slate-200">${icon} <span class="font-semibold">${f.name}</span> <span class="text-slate-400">(${formatBytes(f.size)})</span></div>
+            <button data-rm="${idx}" class="rm-file text-rose-400 hover:text-rose-300 font-bold cursor-pointer shrink-0">✕</button>
+          </div>
+        `;
+      }).join('');
+      queueList.querySelectorAll('.rm-file').forEach((b) => {
+        b.addEventListener('click', () => {
+          state.selectedFiles.splice(Number(b.dataset.rm), 1);
+          renderQueue();
+        });
+      });
+    }
+
+    function addFiles(fileList) {
+      if (!fileList || fileList.length === 0) return;
+      if (state.activeType !== 'files') document.querySelector('[data-type="files"]').click();
+      for (const f of fileList) {
+        if (f.size > MAX_BYTES) {
+          showToast(`${f.name} 2 GB se badi hai!`);
+          continue;
+        }
+        state.selectedFiles.push(f);
+      }
+      pulseBoost = 0.8;
+      renderQueue();
+    }
+
+    document.getElementById('btn-clear-queue').addEventListener('click', () => {
+      state.selectedFiles = [];
+      renderQueue();
+    });
+
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
+    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drop-active'); });
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drop-active'));
+    dropzone.addEventListener('drop', (e) => { e.preventDefault(); dropzone.classList.remove('drop-active'); addFiles(e.dataTransfer.files); });
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData && e.clipboardData.items;
+      if (!items) return;
+      const pasted = [];
+      for (const item of items) {
+        if (item.kind === 'file') pasted.push(item.getAsFile());
+      }
+      if (pasted.length > 0) addFiles(pasted);
+    });
+
+    function uploadWithProgress(fd) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        const wrap = document.getElementById('progress-wrap');
+        const bar = document.getElementById('progress-bar');
+        const txt = document.getElementById('progress-text');
+        wrap.classList.remove('hidden');
+        xhr.open('POST', '/api/drops');
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            bar.style.width = `${pct}%`;
+            txt.textContent = `${pct}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
+          }
+        };
+        xhr.onload = () => {
+          wrap.classList.add('hidden');
+          if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
+          else reject(new Error(xhr.responseText));
+        };
+        xhr.onerror = () => { wrap.classList.add('hidden'); reject(new Error('Network error')); };
+        xhr.send(fd);
+      });
+    }
+
+    document.getElementById('btn-generate').addEventListener('click', async () => {
+      const isFiles = state.activeType === 'files';
+      const titleInput = document.getElementById('input-title').value.trim();
+      const textVal = document.getElementById('input-text').value;
+
+      if (isFiles && state.selectedFiles.length === 0) { showToast('Pehle kam az kam 1 file, photo ya video select karein!'); return; }
+      if (!isFiles && !textVal.trim()) { showToast('Pehle code ya message likhein!'); return; }
+
+      let code = '';
+      if (state.serverMode) {
+        try {
+          let data;
+          if (isFiles) {
+            const fd = new FormData();
+            state.selectedFiles.forEach((f) => fd.append('files', f));
+            if (titleInput) fd.append('title', titleInput);
+            data = await uploadWithProgress(fd);
+          } else {
+            const res = await fetch('/api/drops', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: state.activeType, title: titleInput || `${state.activeType.toUpperCase()} Transfer`, lang: document.getElementById('code-lang').value, content: textVal })
+            });
+            data = await res.json();
+          }
+          code = data.code;
+          await loadServerDrops();
+        } catch (err) {
+          showToast('Upload failed! Check server.');
+          return;
+        }
+      } else {
+        code = `LT-${Math.floor(1000 + Math.random() * 9000)}`;
+        if (isFiles) {
+          const files = state.selectedFiles.map((f) => ({
+            type: f.type.startsWith('image/') ? 'photo' : (f.type.startsWith('video/') ? 'video' : 'file'),
+            fileName: f.name,
+            fileSize: f.size,
+            contentUrl: URL.createObjectURL(f)
+          }));
+          state.drops[code] = {
+            code,
+            type: files.length === 1 ? files[0].type : 'bundle',
+            title: titleInput || (files.length === 1 ? files[0].fileName : `${files.length} Files Bundle`),
+            files
+          };
+        } else {
+          state.drops[code] = {
+            code, type: state.activeType, lang: document.getElementById('code-lang').value,
+            title: titleInput || `${state.activeType.toUpperCase()} Transfer`, content: textVal
+          };
+        }
+        renderRecent(Object.values(state.drops).reverse());
+      }
+
+      pulseBoost = 1.4;
+      const shareUrl = `${window.location.origin}${window.location.pathname}?code=${code}`;
+      document.getElementById('empty-result').classList.add('hidden');
+      document.getElementById('result-box').classList.remove('hidden');
+      document.getElementById('out-code').textContent = code;
+      document.getElementById('out-link').value = shareUrl;
+      const waText = encodeURIComponent(`*Luqman Transfer*\nCode: ${code}\nOpen Link: ${shareUrl}`);
+      document.getElementById('btn-whatsapp').href = `https://wa.me/?text=${waText}`;
+      showToast(`Luqman Transfer Ready: ${code}`);
+    });
+
+    document.getElementById('btn-copy-code').addEventListener('click', () => copyText(document.getElementById('out-code').textContent));
+    document.getElementById('btn-copy-link').addEventListener('click', () => copyText(document.getElementById('out-link').value));
+    document.getElementById('btn-test-open').addEventListener('click', () => {
+      switchTab('receive');
+      const link = document.getElementById('out-link').value;
+      document.getElementById('input-lookup').value = link;
+      openLookup(link);
+    });
+
+    function renderRecent(items) {
+      document.getElementById('drop-count').textContent = items.length;
+      const list = document.getElementById('recent-list');
+      list.innerHTML = items.map((d) => `
+        <button data-open="${d.code}" class="recent-item w-full text-left px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/5 flex items-center justify-between gap-2 cursor-pointer">
+          <div class="truncate">
+            <span class="font-bold text-amber-300 mono mr-1.5">${d.code}</span>
+            <span class="text-slate-200 font-medium">${d.title}</span>
+          </div>
+          <span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-bold shrink-0">${d.type}</span>
+        </button>
+      `).join('');
+      list.querySelectorAll('.recent-item').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          switchTab('receive');
+          document.getElementById('input-lookup').value = btn.dataset.open;
+          openLookup(btn.dataset.open);
+        });
+      });
+    }
+
+    async function openLookup(raw) {
+      const val = (raw || '').trim();
+      const match = val.match(/LT-\d+/i);
+      const code = match ? match[0].toUpperCase() : val.toUpperCase();
+
+      const card = document.getElementById('viewer-card');
+      const err = document.getElementById('viewer-error');
+      const body = document.getElementById('viewer-body');
+      const copyBtn = document.getElementById('btn-copy-content');
+
+      let item = null;
+      if (state.serverMode && code) {
+        try {
+          const res = await fetch(`/api/drops/${encodeURIComponent(code)}`);
+          if (res.ok) {
+            const data = await res.json();
+            item = data.item;
+          }
+        } catch (e) {}
+      } else if (code) {
+        item = state.drops[code] || null;
+      }
+
+      if (!item) {
+        card.classList.add('hidden');
+        err.classList.remove('hidden');
+        return;
+      }
+
+      pulseBoost = 1.1;
+      err.classList.add('hidden');
+      card.classList.remove('hidden');
+      document.getElementById('view-badge').textContent = item.type.toUpperCase();
+      document.getElementById('view-title').textContent = item.title;
+      copyBtn.classList.add('hidden');
+      body.innerHTML = '';
+
+      const filesList = item.files || (item.contentUrl ? [{ type: item.type, fileName: item.fileName, fileSize: item.fileSize, contentUrl: item.contentUrl }] : null);
+
+      if (filesList) {
+        filesList.forEach((f) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'bg-slate-950/85 rounded-xl p-3 border border-white/10 space-y-2.5';
+
+          const top = document.createElement('div');
+          top.className = 'flex items-center justify-between gap-2';
+          top.innerHTML = `<div class="truncate text-xs font-bold text-white">${f.fileName || 'File'} <span class="text-slate-400 font-normal">(${formatBytes(f.fileSize || 0)})</span></div>`;
+          const dl = document.createElement('a');
+          dl.href = f.contentUrl;
+          dl.download = f.fileName || 'luqman-transfer-file';
+          dl.className = 'shrink-0 px-3 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px]';
+          dl.textContent = 'Download Original';
+          top.appendChild(dl);
+          wrap.appendChild(top);
+
+          if (f.type === 'photo') {
+            const img = document.createElement('img');
+            img.src = f.contentUrl;
+            img.className = 'max-h-[55vh] mx-auto rounded-lg object-contain';
+            wrap.appendChild(img);
+          } else if (f.type === 'video') {
+            const vid = document.createElement('video');
+            vid.src = f.contentUrl;
+            vid.controls = true;
+            vid.playsInline = true;
+            vid.preload = 'metadata';
+            vid.className = 'max-h-[55vh] w-full rounded-lg bg-black';
+            wrap.appendChild(vid);
+          }
+          body.appendChild(wrap);
+        });
+      } else {
+        const pre = document.createElement('pre');
+        pre.className = `bg-slate-950/85 rounded-xl p-3 border border-white/10 text-xs text-slate-100 whitespace-pre-wrap break-words max-h-[55vh] overflow-y-auto ${item.type === 'code' ? 'mono text-sky-200' : 'leading-relaxed'}`;
+        pre.textContent = item.content;
+        body.appendChild(pre);
+        copyBtn.classList.remove('hidden');
+        copyBtn.onclick = () => copyText(item.content);
+      }
+    }
+
+    document.getElementById('btn-open-drop').addEventListener('click', () => {
+      openLookup(document.getElementById('input-lookup').value);
+    });
+
+    (async () => {
+      await initBackend();
+      const params = new URLSearchParams(window.location.search);
+      const qCode = params.get('code');
+      if (qCode) {
+        switchTab('receive');
+        document.getElementById('input-lookup').value = qCode;
+        openLookup(qCode);
+      }
+    })();
+  </script>
+</body>
+</html>
