@@ -2,349 +2,367 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#0ea5e9" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#008069" />
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-  <title>Luqman Transfer — 3D Pro 4K 60fps &amp; Multi-File Hub</title>
+  <title>LT Chat</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="/socket.io/socket.io.js"></script>
   <style>
+    :root {
+      --bg-app: #eae6df;
+      --bg-panel: #ffffff;
+      --bg-header: #008069;
+      --bg-subheader: #f0f2f5;
+      --bg-chat: #efeae2;
+      --bg-bubble-out: #d9fdd3;
+      --bg-bubble-in: #ffffff;
+      --bg-input: #ffffff;
+      --bg-hover: #f5f6f6;
+      --border-color: #e9edef;
+      --text-main: #111b21;
+      --text-sub: #667781;
+      --header-text: #ffffff;
+    }
+    html.dark {
+      --bg-app: #0b141a;
+      --bg-panel: #111b21;
+      --bg-header: #202c33;
+      --bg-subheader: #202c33;
+      --bg-chat: #0b141a;
+      --bg-bubble-out: #005c4b;
+      --bg-bubble-in: #202c33;
+      --bg-input: #2a3942;
+      --bg-hover: #202c33;
+      --border-color: #222e35;
+      --text-main: #e9edef;
+      --text-sub: #8696a0;
+      --header-text: #e9edef;
+    }
     * { box-sizing: border-box; }
     body {
       margin: 0;
-      font-family: 'Inter', system-ui, sans-serif;
-      background: #020617;
-      color: #f8fafc;
-      min-height: 100vh;
-      overflow-x: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100dvh;
+      overflow: hidden;
     }
-    #bg-3d {
-      position: fixed;
-      inset: 0;
-      z-index: 0;
-      pointer-events: none;
+    .panel { background: var(--bg-panel); color: var(--text-main); }
+    .wa-header { background: var(--bg-header); color: var(--header-text); }
+    .wa-subheader { background: var(--bg-subheader); color: var(--text-main); }
+    .wa-chat-bg {
+      background-color: var(--bg-chat);
+      background-image: radial-gradient(rgba(128,128,128,0.12) 1px, transparent 1px);
+      background-size: 20px 20px;
     }
-    .app-layer {
-      position: relative;
-      z-index: 10;
+    .bubble-out { background: var(--bg-bubble-out); color: var(--text-main); }
+    .bubble-in { background: var(--bg-bubble-in); color: var(--text-main); }
+    .wa-input { background: var(--bg-input); color: var(--text-main); }
+    .wa-hover:hover { background: var(--bg-hover); }
+    .wa-border { border-color: var(--border-color); }
+    .text-sub { color: var(--text-sub); }
+    .tick-read { color: #53bdeb; }
+    .tick-gray { color: #8696a0; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: translateY(0); opacity: 0.4; }
+      40% { transform: translateY(-4px); opacity: 1; }
     }
-    .mono { font-family: 'JetBrains Mono', monospace; }
-    .glass-pro {
-      background: rgba(9, 14, 28, 0.72);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-    }
-    .drop-active {
-      border-color: #38bdf8 !important;
-      background: rgba(56, 189, 248, 0.14) !important;
-    }
+    .dot-1 { animation: bounceDot 1.2s infinite 0s; }
+    .dot-2 { animation: bounceDot 1.2s infinite 0.2s; }
+    .dot-3 { animation: bounceDot 1.2s infinite 0.4s; }
   </style>
 </head>
-<body class="p-3 sm:p-6">
-  <div id="bg-3d"></div>
+<body>
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-[#111b21] text-white text-xs font-semibold shadow-xl"></div>
 
-  <div class="app-layer max-w-5xl mx-auto space-y-5">
-    <header class="glass-pro rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 border border-sky-400/25">
-      <div class="flex items-center gap-3.5">
-        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-sky-400 via-indigo-500 to-amber-400 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-sky-500/20">
-          LT
-        </div>
+  <div id="auth-screen" class="h-full w-full overflow-y-auto flex flex-col items-center justify-center p-4" style="background: linear-gradient(180deg, #008069 0%, #008069 220px, var(--bg-app) 220px);">
+    <div class="panel w-full max-w-md rounded-2xl shadow-2xl overflow-hidden border wa-border">
+      <div class="wa-header p-5 flex items-center gap-3">
+        <img src="/icon.svg" class="w-11 h-11 rounded-xl shadow" alt="LT Chat" />
         <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h1 class="text-lg sm:text-xl font-black text-white tracking-tight">Luqman Transfer</h1>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/35 font-extrabold tracking-wider">PRO 3D</span>
-            <span id="mode-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">Checking...</span>
-          </div>
-          <p class="text-[11px] sm:text-xs text-slate-300">Multiple 4K 60fps Videos, Photos &amp; Files (2 GB/file) &bull; Zero Compression</p>
+          <h1 class="text-xl font-bold leading-tight">LT Chat</h1>
+          <p class="text-xs opacity-90">Simple, Private &amp; Fast Messaging</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button id="btn-install-app" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-300 to-amber-500 hover:brightness-105 text-slate-950 font-black text-xs cursor-pointer transition shadow-md">
-          📲 Install Mobile App
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-1 p-1 rounded-xl wa-subheader">
+          <button id="auth-tab-login" class="py-2 rounded-lg text-xs font-bold bg-[#008069] text-white cursor-pointer">Login</button>
+          <button id="auth-tab-register" class="py-2 rounded-lg text-xs font-bold text-sub cursor-pointer">Sign Up</button>
+        </div>
+
+        <div id="auth-name-wrap" class="hidden">
+          <label class="block text-xs font-semibold text-sub mb-1">Your Name (Jo sabko dikhega)</label>
+          <input id="auth-name" type="text" placeholder="e.g. Luqman Akhtar" class="w-full px-3.5 py-2.5 rounded-xl border wa-border wa-input text-sm focus:outline-none focus:border-[#008069]" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-sub mb-1">Username (Bina space ke, e.g. luqman)</label>
+          <input id="auth-username" type="text" placeholder="e.g. luqman" class="w-full px-3.5 py-2.5 rounded-xl border wa-border wa-input text-sm focus:outline-none focus:border-[#008069]" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-sub mb-1">Password</label>
+          <input id="auth-password" type="password" placeholder="Minimum 4 characters" class="w-full px-3.5 py-2.5 rounded-xl border wa-border wa-input text-sm focus:outline-none focus:border-[#008069]" />
+        </div>
+
+        <div id="auth-err" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+
+        <button id="btn-auth" class="w-full py-3 rounded-xl bg-[#008069] hover:bg-[#017561] text-white font-bold text-sm cursor-pointer shadow transition">
+          Login to LT Chat
         </button>
-        <div class="flex items-center gap-1 bg-slate-950/80 p-1 rounded-xl border border-white/10">
-          <button id="tab-send" class="px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-400 text-slate-950 cursor-pointer transition">Send / Upload</button>
-          <button id="tab-receive" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition">Open Code / Link</button>
-        </div>
-      </div>
-    </header>
-
-    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-emerald-400 text-slate-950 font-black text-xs shadow-2xl"></div>
-
-    <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-      <div class="glass-pro rounded-2xl p-5 max-w-md w-full space-y-3 border border-amber-400/35">
-        <div class="flex items-center justify-between">
-          <h3 class="text-sm font-black text-white">Install Luqman Transfer App</h3>
-          <button id="btn-close-modal" class="text-slate-400 hover:text-white text-sm font-bold cursor-pointer">✕</button>
-        </div>
-        <p class="text-xs text-slate-300 leading-relaxed">
-          Apne mobile mein **Luqman Transfer** ko full app ki tarah install karne ke liye:
-        </p>
-        <ul class="text-xs text-slate-200 space-y-1.5 list-disc pl-4">
-          <li><strong>Android (Chrome):</strong> Menu (⋮) &rarr; <strong>Add to Home screen / Install app</strong>.</li>
-          <li><strong>iPhone (Safari):</strong> Share button &rarr; <strong>Add to Home Screen</strong>.</li>
-        </ul>
-        <button id="btn-modal-ok" class="w-full py-2 rounded-xl bg-sky-400 text-slate-950 font-bold text-xs cursor-pointer">Got It</button>
       </div>
     </div>
+  </div>
 
-    <!-- SEND VIEW -->
-    <section id="view-send" class="grid grid-cols-1 lg:grid-cols-5 gap-4">
-      <div class="lg:col-span-3 glass-pro rounded-2xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <h2 class="text-sm font-extrabold text-white">1. Multiple Files / Media Chuno (2 GB/file)</h2>
-          <div class="flex flex-wrap items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-white/10">
-            <button data-type="files" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-slate-950 cursor-pointer">Photos / 4K Videos / Files</button>
-            <button data-type="code" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">Code</button>
-            <button data-type="message" class="type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer">Message</button>
+  <div id="app-shell" class="hidden h-full w-full max-w-[1400px] mx-auto flex panel shadow-2xl overflow-hidden md:border wa-border">
+    <aside id="sidebar" class="w-full md:w-[370px] lg:w-[400px] shrink-0 flex flex-col border-r wa-border h-full">
+      <div class="wa-header px-4 py-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <img id="my-top-avatar" src="" class="hidden w-9 h-9 rounded-full object-cover border border-white/40 cursor-pointer" />
+          <div id="my-top-initials" class="w-9 h-9 rounded-full bg-white/20 text-white flex items-center justify-center font-bold text-sm cursor-pointer">L</div>
+          <div>
+            <div class="font-bold text-base leading-tight">LT Chat</div>
+            <div id="my-top-name" class="text-[11px] opacity-85">Online</div>
           </div>
         </div>
-
-        <div>
-          <label class="block text-[11px] font-semibold text-slate-400 mb-1">Title / Folder Name (Optional)</label>
-          <input id="input-title" type="text" placeholder="e.g. Wedding 4K 60fps Videos &amp; Photos / Project Files" class="w-full px-3 py-2 rounded-xl bg-slate-950/80 border border-white/10 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400" />
+        <div class="flex items-center gap-1.5">
+          <button id="btn-install-app" title="Install App" class="px-2.5 py-1 rounded-full bg-white/15 hover:bg-white/25 text-white text-[11px] font-semibold cursor-pointer">📲 App</button>
+          <button id="btn-quick-theme" title="Light / Dark Theme" class="p-2 rounded-full hover:bg-white/15 text-white text-sm cursor-pointer">🌙</button>
         </div>
+      </div>
 
-        <div id="media-box" class="space-y-3">
-          <div id="dropzone" class="border-2 border-dashed border-slate-600/80 rounded-2xl p-6 text-center cursor-pointer hover:border-sky-400 transition bg-slate-950/45">
-            <input id="file-input" type="file" multiple accept="*/*" class="hidden" />
-            <div class="text-3xl mb-1.5">⚡</div>
-            <p class="text-xs font-bold text-white">Jitni marzi Photos, 4K 60fps Videos, aur Files ek sath select karein!</p>
-            <p class="text-[11px] text-slate-400 mt-1">Click karke multiple files uthayein, drag &amp; drop karein ya Ctrl+V se paste karein</p>
+      <div class="wa-header grid grid-cols-4 text-center text-xs font-bold border-t border-white/10 shrink-0">
+        <button data-nav="chats" class="nav-btn py-2.5 border-b-[3px] border-white text-white cursor-pointer">Chats</button>
+        <button data-nav="status" class="nav-btn py-2.5 border-b-[3px] border-transparent text-white/75 hover:text-white cursor-pointer">Status</button>
+        <button data-nav="calls" class="nav-btn py-2.5 border-b-[3px] border-transparent text-white/75 hover:text-white cursor-pointer">Calls</button>
+        <button data-nav="settings" class="nav-btn py-2.5 border-b-[3px] border-transparent text-white/75 hover:text-white cursor-pointer">Settings</button>
+      </div>
+
+      <div id="pane-chats" class="flex-1 flex flex-col overflow-hidden">
+        <div class="p-2 border-b wa-border wa-subheader">
+          <input id="search-contacts" type="text" placeholder="Search contact or start new chat..." class="w-full px-3.5 py-2 rounded-xl wa-input border wa-border text-xs focus:outline-none" />
+        </div>
+        <div id="contacts-list" class="flex-1 overflow-y-auto divide-y wa-border"></div>
+      </div>
+
+      <div id="pane-status" class="hidden flex-1 overflow-y-auto p-3 space-y-4">
+        <div class="p-3 rounded-xl border wa-border space-y-2.5">
+          <div class="text-xs font-bold text-[#008069]">My Status (24 Hours)</div>
+          <div class="flex gap-2">
+            <input id="status-text-input" type="text" placeholder="Type a status..." class="flex-1 px-3 py-2 rounded-xl wa-input border wa-border text-xs focus:outline-none" />
+            <button id="btn-post-text-status" class="px-3.5 py-2 rounded-xl bg-[#008069] text-white text-xs font-bold cursor-pointer">Post</button>
           </div>
-
-          <div id="queue-wrap" class="hidden bg-slate-950/80 rounded-xl border border-white/10 p-3 space-y-2">
-            <div class="flex items-center justify-between text-xs">
-              <span id="queue-summary" class="font-bold text-emerald-300">0 files selected</span>
-              <button id="btn-clear-queue" class="text-[11px] text-rose-300 hover:text-rose-200 font-semibold cursor-pointer">Clear All</button>
+          <div class="flex items-center justify-between">
+            <label class="px-3 py-1.5 rounded-lg bg-[#008069]/10 text-[#008069] text-xs font-bold cursor-pointer">
+              📷 Photo / Video Status
+              <input id="status-media-input" type="file" accept="image/*,video/*" class="hidden" />
+            </label>
+            <div class="flex gap-1.5">
+              <button data-bg="#008069" class="st-color w-5 h-5 rounded-full bg-[#008069] border-2 border-white shadow cursor-pointer"></button>
+              <button data-bg="#1d4ed8" class="st-color w-5 h-5 rounded-full bg-[#1d4ed8] border border-white cursor-pointer"></button>
+              <button data-bg="#7c3aed" class="st-color w-5 h-5 rounded-full bg-[#7c3aed] border border-white cursor-pointer"></button>
+              <button data-bg="#be123c" class="st-color w-5 h-5 rounded-full bg-[#be123c] border border-white cursor-pointer"></button>
             </div>
-            <div id="queue-list" class="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-[11px]"></div>
           </div>
         </div>
 
-        <div id="text-box" class="hidden space-y-2">
-          <div id="lang-row" class="flex items-center justify-between">
-            <label class="text-[11px] font-semibold text-slate-400" id="text-label">Code yahan paste karein:</label>
-            <select id="code-lang" class="px-2 py-1 rounded-lg bg-slate-950 border border-white/10 text-[11px] text-sky-300">
-              <option value="html">HTML / Web</option>
-              <option value="javascript">JavaScript</option>
-              <option value="python">Python</option>
-              <option value="text">Plain Text</option>
-            </select>
+        <div class="space-y-2">
+          <div class="text-xs font-bold text-sub uppercase px-1">Recent Updates</div>
+          <div id="statuses-list" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div id="pane-calls" class="hidden flex-1 overflow-y-auto divide-y wa-border"></div>
+
+      <div id="pane-settings" class="hidden flex-1 overflow-y-auto p-4 space-y-4">
+        <div class="flex flex-col items-center gap-2.5 p-4 rounded-2xl border wa-border">
+          <div class="relative">
+            <img id="set-avatar-img" src="" class="hidden w-24 h-24 rounded-full object-cover border-2 border-[#008069]" />
+            <div id="set-avatar-init" class="w-24 h-24 rounded-full bg-[#008069] text-white flex items-center justify-center font-black text-3xl">L</div>
+            <label class="absolute bottom-0 right-0 w-8 h-8 rounded-full bg-[#008069] text-white flex items-center justify-center cursor-pointer shadow-lg text-sm">
+              📷
+              <input id="input-dp" type="file" accept="image/*" class="hidden" />
+            </label>
           </div>
-          <textarea id="input-text" rows="7" placeholder="Apna code ya lamba message yahan paste karein..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950/90 border border-white/10 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400 mono"></textarea>
+          <div id="set-username-tag" class="text-xs font-mono text-sub">@username</div>
         </div>
 
-        <div id="progress-wrap" class="hidden space-y-1">
-          <div class="flex justify-between text-[11px] font-bold text-sky-300">
-            <span>Uploading Original Quality...</span>
-            <span id="progress-text">0%</span>
+        <div class="space-y-3 p-4 rounded-2xl border wa-border">
+          <div>
+            <label class="block text-xs font-semibold text-sub mb-1">Display Name</label>
+            <input id="set-name" type="text" class="w-full px-3 py-2 rounded-xl wa-input border wa-border text-sm focus:outline-none focus:border-[#008069]" />
           </div>
-          <div class="w-full h-2.5 rounded-full bg-slate-950 overflow-hidden border border-white/10">
-            <div id="progress-bar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 transition-all duration-150" style="width: 0%"></div>
+          <div>
+            <label class="block text-xs font-semibold text-sub mb-1">About / Bio</label>
+            <input id="set-about" type="text" class="w-full px-3 py-2 rounded-xl wa-input border wa-border text-sm focus:outline-none focus:border-[#008069]" />
           </div>
+          <button id="btn-save-profile" class="w-full py-2.5 rounded-xl bg-[#008069] hover:bg-[#017561] text-white font-bold text-xs cursor-pointer">Save Profile</button>
         </div>
 
-        <button id="btn-generate" class="w-full py-3 rounded-xl bg-gradient-to-r from-sky-400 via-indigo-400 to-amber-400 hover:brightness-105 text-slate-950 font-black text-xs sm:text-sm cursor-pointer shadow-lg shadow-sky-500/20 transition">
-          Upload All &amp; Generate Luqman Transfer Link
+        <div class="p-4 rounded-2xl border wa-border flex items-center justify-between">
+          <div>
+            <div class="text-sm font-bold">Theme (White / Black)</div>
+            <div class="text-xs text-sub" id="theme-label">White (Light Mode)</div>
+          </div>
+          <button id="btn-toggle-theme" class="px-4 py-2 rounded-xl bg-[#008069] text-white text-xs font-bold cursor-pointer">Switch to Dark</button>
+        </div>
+
+        <button id="btn-logout" class="w-full py-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-red-600 font-bold text-xs cursor-pointer border border-red-500/20">
+          Logout
         </button>
       </div>
+    </aside>
 
-      <div class="lg:col-span-2 space-y-4">
-        <div class="glass-pro rounded-2xl p-4 space-y-3 border border-emerald-400/25">
-          <h2 class="text-sm font-extrabold text-emerald-300">2. Share on WhatsApp / Any App</h2>
-
-          <div id="empty-result" class="text-xs text-slate-400 py-4 text-center bg-slate-950/50 rounded-xl border border-white/5">
-            Multiple files, 4K videos, code ya message upload karein — sabke liye ek hi <strong>LT-XXXX</strong> code aur WhatsApp link ban jayega.
-          </div>
-
-          <div id="result-box" class="hidden space-y-3">
-            <div class="bg-slate-950/90 rounded-xl p-3 border border-white/10 flex items-center justify-between">
-              <div>
-                <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Transfer Code</div>
-                <div id="out-code" class="text-xl font-black text-amber-300 tracking-widest mono">LT-0000</div>
-              </div>
-              <button id="btn-copy-code" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-[11px] cursor-pointer">Copy Code</button>
-            </div>
-
-            <div class="bg-slate-950/90 rounded-xl p-3 border border-white/10 space-y-2">
-              <div class="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Direct Link</div>
-              <input id="out-link" type="text" readonly class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/10 text-[11px] text-sky-300 mono" />
-              <div class="grid grid-cols-2 gap-2">
-                <button id="btn-copy-link" class="py-2 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-[11px] cursor-pointer">Copy Link</button>
-                <a id="btn-whatsapp" target="_blank" rel="noopener noreferrer" class="py-2 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px] text-center cursor-pointer">WhatsApp Share</a>
-              </div>
-              <button id="btn-test-open" class="w-full py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-semibold text-[11px] cursor-pointer">Open &amp; Preview Here</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-pro rounded-2xl p-4 space-y-2.5">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-extrabold text-white">Recent Transfers</h3>
-            <span id="drop-count" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 font-bold">0</span>
-          </div>
-          <div id="recent-list" class="space-y-1.5 max-h-52 overflow-y-auto pr-1 text-xs"></div>
-        </div>
+    <main id="chat-main" class="hidden md:flex flex-1 flex-col h-full wa-chat-bg relative">
+      <div id="no-chat-state" class="flex-1 flex flex-col items-center justify-center text-center p-6 space-y-3">
+        <img src="/icon.svg" class="w-20 h-20 rounded-2xl shadow-lg" alt="LT Chat" />
+        <h2 class="text-xl font-bold">LT Chat</h2>
+        <p class="text-xs text-sub max-w-sm">Left side se kisi bhi contact par click karein — private chat, 4K videos, voice call aur video call shuru karein.</p>
       </div>
-    </section>
 
-    <!-- RECEIVE VIEW -->
-    <section id="view-receive" class="hidden space-y-4">
-      <div class="glass-pro rounded-2xl p-4 sm:p-5 space-y-3">
-        <h2 class="text-sm font-extrabold text-white">Code (`LT-XXXX`) ya Link Dalein</h2>
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input id="input-lookup" type="text" placeholder="e.g. LT-4821 ya WhatsApp par mila link yahan paste karein..." class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-950/90 border border-white/15 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 mono" />
-          <button id="btn-open-drop" class="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-xs cursor-pointer">
-            Open Transfer
+      <div id="active-chat" class="hidden flex-1 flex flex-col h-full overflow-hidden relative">
+        <div class="wa-header px-3 py-2.5 flex items-center justify-between shrink-0 shadow-sm">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <button id="btn-back-chats" class="md:hidden text-white text-lg font-bold px-1.5 cursor-pointer">←</button>
+            <img id="chat-peer-img" src="" class="hidden w-10 h-10 rounded-full object-cover shrink-0" />
+            <div id="chat-peer-init" class="w-10 h-10 rounded-full bg-white/20 text-white flex items-center justify-center font-bold text-sm shrink-0">A</div>
+            <div class="min-w-0">
+              <div id="chat-peer-name" class="font-bold text-sm truncate">Contact</div>
+              <div id="chat-peer-status" class="text-[11px] opacity-90 truncate">online</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button id="btn-voice-call" title="Voice Call" class="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-lg cursor-pointer">📞</button>
+            <button id="btn-video-call" title="Video Call" class="w-9 h-9 rounded-full hover:bg-white/15 flex items-center justify-center text-lg cursor-pointer">📹</button>
+          </div>
+        </div>
+
+        <div id="messages-box" class="flex-1 overflow-y-auto p-3 sm:p-5 space-y-2"></div>
+
+        <div id="typing-popup" class="hidden mx-3 mb-1.5 self-start px-3.5 py-1.5 rounded-full panel shadow-lg border wa-border flex items-center gap-2 text-xs font-semibold text-[#008069]">
+          <span id="typing-popup-text">typing</span>
+          <span class="flex gap-1 items-center">
+            <span class="w-1.5 h-1.5 rounded-full bg-[#008069] dot-1"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-[#008069] dot-2"></span>
+            <span class="w-1.5 h-1.5 rounded-full bg-[#008069] dot-3"></span>
+          </span>
+        </div>
+
+        <div id="upload-progress" class="hidden px-4 py-1.5 wa-subheader border-t wa-border text-xs">
+          <div class="flex justify-between font-semibold mb-1">
+            <span>Sending original media...</span>
+            <span id="upload-pct">0%</span>
+          </div>
+          <div class="w-full h-1.5 rounded-full bg-gray-300 overflow-hidden">
+            <div id="upload-bar" class="h-full bg-[#008069]" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="wa-subheader px-3 py-2.5 flex items-center gap-2 border-t wa-border shrink-0">
+          <label title="Send Photo / 4K Video / File" class="w-10 h-10 rounded-full wa-hover flex items-center justify-center text-xl cursor-pointer shrink-0">
+            📎
+            <input id="chat-file-input" type="file" accept="*/*" class="hidden" />
+          </label>
+          <input id="chat-input" type="text" placeholder="Type a message" class="flex-1 px-4 py-2.5 rounded-full wa-input border wa-border text-sm focus:outline-none" />
+          <button id="btn-send-msg" class="w-10 h-10 rounded-full bg-[#008069] hover:bg-[#017561] text-white flex items-center justify-center font-bold text-base cursor-pointer shrink-0 shadow">
+            ➤
           </button>
         </div>
       </div>
+    </main>
+  </div>
 
-      <div id="viewer-card" class="hidden glass-pro rounded-2xl p-4 sm:p-5 space-y-3 border border-sky-400/25">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
-          <div>
-            <div class="flex items-center gap-2">
-              <span id="view-badge" class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300">BUNDLE</span>
-              <span class="text-[10px] font-bold text-emerald-300">Original Quality (No Compression)</span>
-            </div>
-            <h3 id="view-title" class="text-sm sm:text-base font-black text-white mt-1">Title</h3>
-          </div>
-          <button id="btn-copy-content" class="hidden px-3 py-1.5 rounded-lg bg-sky-400 hover:bg-sky-300 text-slate-950 font-bold text-xs cursor-pointer">Copy Text</button>
-        </div>
-        <div id="viewer-body" class="space-y-3"></div>
+  <div id="status-modal" class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center p-4 text-white">
+    <button id="btn-close-status" class="absolute top-4 right-4 text-white text-xl font-bold cursor-pointer">✕</button>
+    <div id="status-viewer-header" class="text-sm font-bold mb-3"></div>
+    <div id="status-viewer-content" class="max-w-lg w-full rounded-2xl overflow-hidden flex items-center justify-center min-h-[300px] p-6 text-center"></div>
+  </div>
+
+  <div id="incoming-call-modal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+    <div class="panel rounded-3xl p-6 max-w-xs w-full text-center space-y-4 shadow-2xl border wa-border">
+      <div class="w-20 h-20 mx-auto rounded-full bg-[#008069] text-white flex items-center justify-center font-black text-3xl animate-pulse" id="inc-avatar">?</div>
+      <div>
+        <div class="text-xs font-bold text-[#008069] uppercase" id="inc-type">Incoming Video Call</div>
+        <div class="text-lg font-bold mt-1" id="inc-name">User</div>
       </div>
-
-      <div id="viewer-error" class="hidden glass-pro rounded-2xl p-4 text-xs text-rose-300 border border-rose-500/30">
-        Yeh code ya link nahi mila. Sahi `LT-XXXX` code check karein.
+      <div class="flex justify-center gap-6 pt-2">
+        <button id="btn-reject-call" class="w-14 h-14 rounded-full bg-red-500 hover:bg-red-600 text-white text-xl cursor-pointer shadow-lg">✕</button>
+        <button id="btn-accept-call" class="w-14 h-14 rounded-full bg-[#25D366] hover:brightness-105 text-white text-xl cursor-pointer shadow-lg">📞</button>
       </div>
-    </section>
+    </div>
+  </div>
 
-    <footer class="text-center text-[11px] text-slate-400 pb-2">
-      &copy; 2026 <strong class="text-white">Luqman Transfer</strong> &mdash; Official 3D Multi-File, 4K 60fps &amp; 2 GB Sharing Platform
-    </footer>
+  <div id="active-call-modal" class="hidden fixed inset-0 z-50 bg-[#0b141a] text-white flex flex-col justify-between p-4">
+    <div class="text-center pt-2">
+      <div id="call-peer-title" class="text-lg font-bold">Calling...</div>
+      <div id="call-status-text" class="text-xs text-gray-300">Connecting...</div>
+    </div>
+    <div class="relative flex-1 flex items-center justify-center my-4 overflow-hidden rounded-2xl bg-black/60">
+      <video id="remote-video" autoplay playsinline class="w-full h-full object-contain"></video>
+      <video id="local-video" autoplay playsinline muted class="absolute bottom-3 right-3 w-28 sm:w-36 rounded-xl border-2 border-white/30 bg-black object-cover"></video>
+    </div>
+    <div class="flex justify-center gap-5 pb-4">
+      <button id="btn-mute-mic" class="px-4 py-3 rounded-full bg-white/15 hover:bg-white/25 text-sm font-bold cursor-pointer">🎙️ Mute</button>
+      <button id="btn-toggle-cam" class="px-4 py-3 rounded-full bg-white/15 hover:bg-white/25 text-sm font-bold cursor-pointer">📷 Cam</button>
+      <button id="btn-end-call" class="px-6 py-3 rounded-full bg-red-600 hover:bg-red-700 text-sm font-bold cursor-pointer">End Call</button>
+    </div>
+  </div>
+
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <div class="panel rounded-2xl p-5 max-w-sm w-full space-y-3 border wa-border">
+      <div class="flex justify-between items-center">
+        <h3 class="font-bold text-sm">Install LT Chat App</h3>
+        <button id="btn-close-install" class="text-sub font-bold cursor-pointer">✕</button>
+      </div>
+      <ul class="text-xs space-y-2 list-disc pl-4 text-sub">
+        <li><strong>iPhone (Safari):</strong> Neeche Share button (↑) dabayein &rarr; <strong>Add to Home Screen</strong>.</li>
+        <li><strong>Android (Chrome):</strong> Menu (⋮) &rarr; <strong>Install app / Add to Home screen</strong>.</li>
+      </ul>
+      <button id="btn-ok-install" class="w-full py-2 rounded-xl bg-[#008069] text-white font-bold text-xs cursor-pointer">OK</button>
+    </div>
   </div>
 
   <script>
-    // =========================================================================
-    // 1. THREE.JS 3D QUANTUM DATA-TRANSFER HOLOGRAM BACKGROUND
-    // =========================================================================
-    let pulseBoost = 0;
-    (function init3DBackground() {
-      if (typeof THREE === 'undefined') return;
-      const container = document.getElementById('bg-3d');
-      const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0x020617, 0.03);
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 
-      const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 150);
-      camera.position.set(0, 1.5, 16);
-
-      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-      container.appendChild(renderer.domElement);
-
-      const hub = new THREE.Group();
-      scene.add(hub);
-
-      const coreMesh = new THREE.Mesh(
-        new THREE.IcosahedronGeometry(2.8, 2),
-        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.25 })
-      );
-      hub.add(coreMesh);
-
-      const innerCore = new THREE.Mesh(
-        new THREE.OctahedronGeometry(1.5, 1),
-        new THREE.MeshBasicMaterial({ color: 0xfbbf24, wireframe: true, transparent: true, opacity: 0.35 })
-      );
-      hub.add(innerCore);
-
-      const ringMat1 = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.35 });
-      const ring1 = new THREE.Mesh(new THREE.TorusGeometry(4.4, 0.03, 8, 80), ringMat1);
-      ring1.rotation.x = Math.PI / 3;
-      const ring2 = new THREE.Mesh(new THREE.TorusGeometry(5.6, 0.025, 8, 80), new THREE.MeshBasicMaterial({ color: 0x818cf8, transparent: true, opacity: 0.3 }));
-      ring2.rotation.y = Math.PI / 3;
-      const ring3 = new THREE.Mesh(new THREE.TorusGeometry(6.8, 0.02, 8, 80), new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.22 }));
-      ring3.rotation.x = -Math.PI / 4;
-      hub.add(ring1, ring2, ring3);
-
-      const pCount = 280;
-      const pPos = new Float32Array(pCount * 3);
-      for (let i = 0; i < pCount; i++) {
-        pPos[i * 3] = (Math.random() - 0.5) * 32;
-        pPos[i * 3 + 1] = (Math.random() - 0.5) * 20;
-        pPos[i * 3 + 2] = (Math.random() - 0.5) * 20;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-      const particles = new THREE.Points(pGeo, new THREE.PointsMaterial({ color: 0x7dd3fc, size: 0.11, transparent: true, opacity: 0.65 }));
-      scene.add(particles);
-
-      let mouseX = 0, mouseY = 0;
-      window.addEventListener('pointermove', (e) => {
-        mouseX = (e.clientX / window.innerWidth - 0.5) * 1.4;
-        mouseY = (e.clientY / window.innerHeight - 0.5) * 1.0;
-      });
-      window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      });
-
-      let last = performance.now();
-      function animate(now) {
-        requestAnimationFrame(animate);
-        const dt = Math.min((now - last) / 1000, 0.05);
-        last = now;
-        pulseBoost = Math.max(0, pulseBoost - dt * 1.8);
-        const spd = 1 + pulseBoost * 4;
-
-        coreMesh.rotation.y += dt * 0.22 * spd;
-        coreMesh.rotation.x += dt * 0.1 * spd;
-        innerCore.rotation.y -= dt * 0.4 * spd;
-        ring1.rotation.z += dt * 0.35 * spd;
-        ring2.rotation.x += dt * 0.28 * spd;
-        ring3.rotation.y -= dt * 0.2 * spd;
-        particles.rotation.y += dt * 0.05 * spd;
-
-        const scale = 1 + pulseBoost * 0.18;
-        hub.scale.set(scale, scale, scale);
-        hub.position.x += (mouseX - hub.position.x) * 0.04;
-        hub.position.y += (-mouseY - hub.position.y) * 0.04;
-
-        renderer.render(scene, camera);
-      }
-      requestAnimationFrame(animate);
-    })();
-
-    // =========================================================================
-    // 2. LUQMAN TRANSFER CORE LOGIC (MULTI-FILE, 4K 60FPS, 2 GB, WHATSAPP)
-    // =========================================================================
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
-    }
-
-    const MAX_BYTES = 2 * 1024 * 1024 * 1024;
     const state = {
-      serverMode: false,
-      activeType: 'files',
-      selectedFiles: [],
+      user: null,
+      token: localStorage.getItem('lt_token') || '',
+      socket: null,
+      contacts: [],
+      activePeer: null,
+      messages: [],
+      authMode: 'login',
+      statusBg: '#008069',
+      typingTimer: null,
+      peerTypingTimer: null,
       deferredPrompt: null,
-      drops: {}
+      pc: null,
+      localStream: null,
+      callPeer: null,
+      callType: 'voice',
+      incomingOffer: null,
+      micMuted: false,
+      camOff: false
     };
 
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      state.deferredPrompt = e;
-    });
-    document.getElementById('btn-install-app').addEventListener('click', async () => {
+    function applyTheme(theme) {
+      const isDark = theme === 'dark';
+      document.documentElement.classList.toggle('dark', isDark);
+      localStorage.setItem('lt_theme', theme);
+      document.getElementById('theme-label').textContent = isDark ? 'Black (Dark Mode)' : 'White (Light Mode)';
+      document.getElementById('btn-toggle-theme').textContent = isDark ? 'Switch to White' : 'Switch to Dark';
+      document.getElementById('btn-quick-theme').textContent = isDark ? '☀️' : '🌙';
+    }
+    applyTheme(localStorage.getItem('lt_theme') || 'light');
+    document.getElementById('btn-toggle-theme').onclick = () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+    document.getElementById('btn-quick-theme').onclick = () => applyTheme(document.documentElement.classList.contains('dark') ? 'light' : 'dark');
+
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); state.deferredPrompt = e; });
+    document.getElementById('btn-install-app').onclick = async () => {
       if (state.deferredPrompt) {
         state.deferredPrompt.prompt();
         await state.deferredPrompt.userChoice;
@@ -352,393 +370,695 @@
       } else {
         document.getElementById('install-modal').classList.remove('hidden');
       }
-    });
-    document.getElementById('btn-close-modal').addEventListener('click', () => document.getElementById('install-modal').classList.add('hidden'));
-    document.getElementById('btn-modal-ok').addEventListener('click', () => document.getElementById('install-modal').classList.add('hidden'));
-
-    function formatBytes(bytes) {
-      if (!bytes) return '0 B';
-      const units = ['B', 'KB', 'MB', 'GB'];
-      const i = Math.min(3, Math.floor(Math.log(bytes) / Math.log(1024)));
-      return `${(bytes / Math.pow(1024, i)).toFixed(i >= 2 ? 2 : 1)} ${units[i]}`;
-    }
+    };
+    document.getElementById('btn-close-install').onclick = () => document.getElementById('install-modal').classList.add('hidden');
+    document.getElementById('btn-ok-install').onclick = () => document.getElementById('install-modal').classList.add('hidden');
 
     function showToast(msg) {
       const t = document.getElementById('toast');
       t.textContent = msg;
       t.classList.remove('hidden');
-      setTimeout(() => t.classList.add('hidden'), 2400);
+      setTimeout(() => t.classList.add('hidden'), 2600);
     }
 
-    function copyText(txt) {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).catch(() => fallbackCopy(txt));
-      } else {
-        fallbackCopy(txt);
-      }
-      showToast('Copied!');
+    function formatTime(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
-    function fallbackCopy(txt) {
-      const ta = document.createElement('textarea');
-      ta.value = txt;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
+    function formatBytes(b) {
+      if (!b) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(3, Math.floor(Math.log(b) / Math.log(1024)));
+      return `${(b / Math.pow(1024, i)).toFixed(i >= 2 ? 1 : 0)} ${u[i]}`;
     }
 
-    async function initBackend() {
-      const badge = document.getElementById('mode-badge');
+    const authTabLogin = document.getElementById('auth-tab-login');
+    const authTabReg = document.getElementById('auth-tab-register');
+    const authNameWrap = document.getElementById('auth-name-wrap');
+    const btnAuth = document.getElementById('btn-auth');
+    const authErr = document.getElementById('auth-err');
+
+    function setAuthMode(m) {
+      state.authMode = m;
+      const isReg = m === 'register';
+      authNameWrap.classList.toggle('hidden', !isReg);
+      btnAuth.textContent = isReg ? 'Create LT Chat Account' : 'Login to LT Chat';
+      authTabLogin.className = !isReg ? 'py-2 rounded-lg text-xs font-bold bg-[#008069] text-white cursor-pointer' : 'py-2 rounded-lg text-xs font-bold text-sub cursor-pointer';
+      authTabReg.className = isReg ? 'py-2 rounded-lg text-xs font-bold bg-[#008069] text-white cursor-pointer' : 'py-2 rounded-lg text-xs font-bold text-sub cursor-pointer';
+      authErr.classList.add('hidden');
+    }
+    authTabLogin.onclick = () => setAuthMode('login');
+    authTabReg.onclick = () => setAuthMode('register');
+
+    btnAuth.onclick = async () => {
+      authErr.classList.add('hidden');
+      const username = document.getElementById('auth-username').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const displayName = document.getElementById('auth-name').value.trim();
+      const url = state.authMode === 'register' ? '/api/register' : '/api/login';
       try {
-        const res = await fetch('/api/health');
-        if (res.ok) {
-          state.serverMode = true;
-          badge.textContent = 'Live Server (Multi-File • 4K 60fps)';
-          badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 font-bold';
-          await loadServerDrops();
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password, displayName })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          authErr.textContent = data.error || 'Error';
+          authErr.classList.remove('hidden');
           return;
         }
-      } catch (e) {}
-      state.serverMode = false;
-      badge.textContent = 'Preview Mode';
-      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-300 border border-sky-400/30 font-bold';
-      renderRecent(Object.values(state.drops).reverse());
+        state.token = data.token;
+        localStorage.setItem('lt_token', data.token);
+        enterApp(data.user);
+      } catch {
+        authErr.textContent = 'Connection error';
+        authErr.classList.remove('hidden');
+      }
+    };
+
+    document.getElementById('btn-logout').onclick = async () => {
+      await fetch('/api/logout', { method: 'POST' }).catch(() => {});
+      localStorage.removeItem('lt_token');
+      if (state.socket) state.socket.disconnect();
+      location.reload();
+    };
+
+    function updateMyHeader() {
+      const u = state.user;
+      if (!u) return;
+      document.getElementById('my-top-name').textContent = u.displayName;
+      document.getElementById('set-username-tag').textContent = `@${u.username}`;
+      document.getElementById('set-name').value = u.displayName;
+      document.getElementById('set-about').value = u.about || '';
+
+      const init = (u.displayName || u.username || 'L')[0].toUpperCase();
+      document.getElementById('my-top-initials').textContent = init;
+      document.getElementById('set-avatar-init').textContent = init;
+
+      if (u.avatarUrl) {
+        document.getElementById('my-top-avatar').src = u.avatarUrl;
+        document.getElementById('my-top-avatar').classList.remove('hidden');
+        document.getElementById('my-top-initials').classList.add('hidden');
+        document.getElementById('set-avatar-img').src = u.avatarUrl;
+        document.getElementById('set-avatar-img').classList.remove('hidden');
+        document.getElementById('set-avatar-init').classList.add('hidden');
+      } else {
+        document.getElementById('my-top-avatar').classList.add('hidden');
+        document.getElementById('my-top-initials').classList.remove('hidden');
+        document.getElementById('set-avatar-img').classList.add('hidden');
+        document.getElementById('set-avatar-init').classList.remove('hidden');
+      }
     }
 
-    async function loadServerDrops() {
-      try {
-        const res = await fetch('/api/drops');
-        const data = await res.json();
-        renderRecent(data.items || []);
-      } catch (e) {}
+    function enterApp(user) {
+      state.user = user;
+      document.getElementById('auth-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      updateMyHeader();
+      connectSocket();
+      loadContacts();
+      loadStatuses();
+      loadCalls();
     }
 
-    const tabSend = document.getElementById('tab-send');
-    const tabReceive = document.getElementById('tab-receive');
-    const viewSend = document.getElementById('view-send');
-    const viewReceive = document.getElementById('view-receive');
-
-    function switchTab(mode) {
-      const isSend = mode === 'send';
-      viewSend.classList.toggle('hidden', !isSend);
-      viewReceive.classList.toggle('hidden', isSend);
-      tabSend.className = isSend
-        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-sky-400 text-slate-950 cursor-pointer transition'
-        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition';
-      tabReceive.className = !isSend
-        ? 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-400 text-slate-950 cursor-pointer transition'
-        : 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white cursor-pointer transition';
-    }
-    tabSend.addEventListener('click', () => switchTab('send'));
-    tabReceive.addEventListener('click', () => switchTab('receive'));
-
-    const mediaBox = document.getElementById('media-box');
-    const textBox = document.getElementById('text-box');
-    const fileInput = document.getElementById('file-input');
-    const langRow = document.getElementById('lang-row');
-    const textLabel = document.getElementById('text-label');
-
-    document.querySelectorAll('.type-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        state.activeType = btn.dataset.type;
-        document.querySelectorAll('.type-btn').forEach((b) => {
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const target = btn.dataset.nav;
+        document.querySelectorAll('.nav-btn').forEach((b) => {
           b.className = b === btn
-            ? 'type-btn px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-400 text-slate-950 cursor-pointer'
-            : 'type-btn px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer';
+            ? 'nav-btn py-2.5 border-b-[3px] border-white text-white cursor-pointer'
+            : 'nav-btn py-2.5 border-b-[3px] border-transparent text-white/75 hover:text-white cursor-pointer';
         });
-        const isFiles = state.activeType === 'files';
-        mediaBox.classList.toggle('hidden', !isFiles);
-        textBox.classList.toggle('hidden', isFiles);
-        if (state.activeType === 'code') {
-          langRow.classList.remove('hidden');
-          textLabel.textContent = 'Code yahan paste karein:';
-        } else if (state.activeType === 'message') {
-          langRow.classList.add('hidden');
-          textLabel.textContent = 'Apna lamba message yahan likhein ya paste karein:';
-        }
-      });
+        ['chats', 'status', 'calls', 'settings'].forEach((p) => {
+          document.getElementById(`pane-${p}`).classList.toggle('hidden', p !== target);
+        });
+        if (target === 'status') loadStatuses();
+        if (target === 'calls') loadCalls();
+      };
     });
 
-    const dropzone = document.getElementById('dropzone');
-    const queueWrap = document.getElementById('queue-wrap');
-    const queueList = document.getElementById('queue-list');
-    const queueSummary = document.getElementById('queue-summary');
+    document.getElementById('btn-save-profile').onclick = async () => {
+      const displayName = document.getElementById('set-name').value.trim();
+      const about = document.getElementById('set-about').value.trim();
+      const res = await fetch('/api/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName, about })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        state.user = data.user;
+        updateMyHeader();
+        showToast('Profile updated!');
+      }
+    };
 
-    function renderQueue() {
-      if (state.selectedFiles.length === 0) {
-        queueWrap.classList.add('hidden');
+    document.getElementById('input-dp').onchange = async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const fd = new FormData();
+      fd.append('avatar', f);
+      const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        state.user = data.user;
+        updateMyHeader();
+        showToast('DP updated!');
+      }
+    };
+
+    async function loadContacts() {
+      const res = await fetch('/api/contacts');
+      if (!res.ok) return;
+      const data = await res.json();
+      state.contacts = data.contacts || [];
+      renderContacts();
+      if (state.activePeer) {
+        const updated = state.contacts.find((c) => c.username === state.activePeer.username);
+        if (updated) {
+          state.activePeer = updated;
+          updateChatHeaderStatus();
+        }
+      }
+    }
+
+    document.getElementById('search-contacts').oninput = () => renderContacts();
+
+    function renderContacts() {
+      const q = document.getElementById('search-contacts').value.trim().toLowerCase();
+      const list = document.getElementById('contacts-list');
+      const filtered = state.contacts.filter((c) =>
+        c.displayName.toLowerCase().includes(q) || c.username.toLowerCase().includes(q)
+      );
+
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="p-6 text-center text-xs text-sub">Abhi koi aur contact nahi hai. Doosre phone se Sign Up karein!</div>`;
         return;
       }
-      queueWrap.classList.remove('hidden');
-      const totalBytes = state.selectedFiles.reduce((acc, f) => acc + f.size, 0);
-      queueSummary.textContent = `${state.selectedFiles.length} file(s) selected • Total ${formatBytes(totalBytes)}`;
-      queueList.innerHTML = state.selectedFiles.map((f, idx) => {
-        const icon = f.type.startsWith('video/') ? '🎬' : (f.type.startsWith('image/') ? '🖼️' : '📦');
+
+      list.innerHTML = filtered.map((c) => {
+        const init = (c.displayName || c.username)[0].toUpperCase();
+        const avatar = c.avatarUrl
+          ? `<img src="${c.avatarUrl}" class="w-12 h-12 rounded-full object-cover shrink-0" />`
+          : `<div class="w-12 h-12 rounded-full bg-[#008069]/20 text-[#008069] flex items-center justify-center font-bold text-lg shrink-0">${init}</div>`;
+        const onlineDot = c.online ? `<span class="absolute bottom-0 right-0 w-3 h-3 rounded-full bg-[#25D366] border-2 border-white"></span>` : '';
+        const lm = c.lastMessage;
+        let preview = c.about || `@${c.username}`;
+        if (lm) {
+          if (lm.type === 'photo') preview = '📷 Photo';
+          else if (lm.type === 'video') preview = '🎥 Video';
+          else if (lm.type === 'file') preview = `📎 ${lm.fileName}`;
+          else preview = lm.text;
+        }
+        const unread = c.unreadCount > 0
+          ? `<span class="px-1.5 py-0.5 rounded-full bg-[#25D366] text-white text-[10px] font-bold">${c.unreadCount}</span>`
+          : '';
         return `
-          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-white/5">
-            <div class="truncate text-slate-200">${icon} <span class="font-semibold">${f.name}</span> <span class="text-slate-400">(${formatBytes(f.size)})</span></div>
-            <button data-rm="${idx}" class="rm-file text-rose-400 hover:text-rose-300 font-bold cursor-pointer shrink-0">✕</button>
+          <button data-user="${c.username}" class="contact-row w-full px-3.5 py-3 flex items-center gap-3 wa-hover text-left cursor-pointer">
+            <div class="relative shrink-0">${avatar}${onlineDot}</div>
+            <div class="flex-1 min-w-0">
+              <div class="flex justify-between items-center">
+                <span class="font-semibold text-sm truncate">${c.displayName}</span>
+                <span class="text-[10px] text-sub shrink-0">${lm ? formatTime(lm.createdAt) : ''}</span>
+              </div>
+              <div class="flex justify-between items-center gap-2 mt-0.5">
+                <span class="text-xs text-sub truncate">${preview}</span>
+                ${unread}
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.contact-row').forEach((btn) => {
+        btn.onclick = () => openChat(btn.dataset.user);
+      });
+    }
+
+    function updateChatHeaderStatus(isTyping = false) {
+      const p = state.activePeer;
+      if (!p) return;
+      const el = document.getElementById('chat-peer-status');
+      if (isTyping) {
+        el.textContent = 'typing...';
+        return;
+      }
+      el.textContent = p.online ? 'online' : `last seen ${formatTime(p.lastSeen)}`;
+    }
+
+    async function openChat(username) {
+      const peer = state.contacts.find((c) => c.username === username);
+      if (!peer) return;
+      state.activePeer = peer;
+
+      document.getElementById('sidebar').classList.add('hidden', 'md:flex');
+      document.getElementById('chat-main').classList.remove('hidden');
+      document.getElementById('chat-main').classList.add('flex');
+
+      document.getElementById('no-chat-state').classList.add('hidden');
+      document.getElementById('active-chat').classList.remove('hidden');
+      document.getElementById('typing-popup').classList.add('hidden');
+
+      document.getElementById('chat-peer-name').textContent = peer.displayName;
+      const init = (peer.displayName || peer.username)[0].toUpperCase();
+      document.getElementById('chat-peer-init').textContent = init;
+      if (peer.avatarUrl) {
+        document.getElementById('chat-peer-img').src = peer.avatarUrl;
+        document.getElementById('chat-peer-img').classList.remove('hidden');
+        document.getElementById('chat-peer-init').classList.add('hidden');
+      } else {
+        document.getElementById('chat-peer-img').classList.add('hidden');
+        document.getElementById('chat-peer-init').classList.remove('hidden');
+      }
+      updateChatHeaderStatus();
+
+      const res = await fetch(`/api/messages/${encodeURIComponent(username)}`);
+      if (res.ok) {
+        const data = await res.json();
+        state.messages = data.messages || [];
+        renderMessages();
+        loadContacts();
+      }
+    }
+
+    document.getElementById('btn-back-chats').onclick = () => {
+      state.activePeer = null;
+      document.getElementById('sidebar').classList.remove('hidden');
+      document.getElementById('chat-main').classList.add('hidden');
+    };
+
+    function tickHtml(status) {
+      if (status === 'read') return `<span class="tick-read font-bold ml-1">✓✓</span>`;
+      if (status === 'delivered') return `<span class="tick-gray font-bold ml-1">✓✓</span>`;
+      return `<span class="tick-gray ml-1">✓</span>`;
+    }
+
+    function renderMessages() {
+      const box = document.getElementById('messages-box');
+      const me = state.user.username;
+      box.innerHTML = state.messages.map((m) => {
+        const mine = m.from === me;
+        const align = mine ? 'justify-end' : 'justify-start';
+        const bubbleClass = mine ? 'bubble-out rounded-tr-none' : 'bubble-in rounded-tl-none';
+
+        let content = '';
+        if (m.type === 'photo') {
+          content = `<img src="${m.fileUrl}" class="max-h-72 rounded-lg mb-1 object-contain" />`;
+        } else if (m.type === 'video') {
+          content = `<video src="${m.fileUrl}" controls playsinline preload="metadata" class="max-h-72 w-full rounded-lg mb-1 bg-black"></video>`;
+        } else if (m.type === 'file' || m.type === 'audio') {
+          content = `<a href="${m.fileUrl}" download="${m.fileName}" class="flex items-center gap-2 p-2 rounded-lg bg-black/5 text-xs font-semibold underline mb-1">📎 ${m.fileName} (${formatBytes(m.fileSize)})</a>`;
+        }
+        if (m.text) {
+          content += `<div class="text-[13.5px] leading-snug whitespace-pre-wrap break-words">${escapeHtml(m.text)}</div>`;
+        }
+
+        return `
+          <div class="flex ${align}">
+            <div class="${bubbleClass} max-w-[82%] sm:max-w-[65%] rounded-xl px-3 py-1.5 shadow-sm">
+              ${content}
+              <div class="text-[10px] text-sub text-right mt-0.5 flex items-center justify-end gap-0.5">
+                <span>${formatTime(m.createdAt)}</span>
+                ${mine ? tickHtml(m.status) : ''}
+              </div>
+            </div>
           </div>
         `;
       }).join('');
-      queueList.querySelectorAll('.rm-file').forEach((b) => {
-        b.addEventListener('click', () => {
-          state.selectedFiles.splice(Number(b.dataset.rm), 1);
-          renderQueue();
-        });
-      });
+      box.scrollTop = box.scrollHeight;
     }
 
-    function addFiles(fileList) {
-      if (!fileList || fileList.length === 0) return;
-      if (state.activeType !== 'files') document.querySelector('[data-type="files"]').click();
-      for (const f of fileList) {
-        if (f.size > MAX_BYTES) {
-          showToast(`${f.name} 2 GB se badi hai!`);
-          continue;
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    const chatInput = document.getElementById('chat-input');
+    function sendTextMessage() {
+      const text = chatInput.value.trim();
+      if (!text || !state.activePeer || !state.socket) return;
+      chatInput.value = '';
+      state.socket.emit('chat:stop_typing', { to: state.activePeer.username });
+      state.socket.emit('chat:send', { to: state.activePeer.username, type: 'text', text });
+    }
+    document.getElementById('btn-send-msg').onclick = sendTextMessage;
+    chatInput.onkeydown = (e) => { if (e.key === 'Enter') sendTextMessage(); };
+
+    chatInput.oninput = () => {
+      if (!state.activePeer || !state.socket) return;
+      state.socket.emit('chat:typing', { to: state.activePeer.username });
+      clearTimeout(state.typingTimer);
+      state.typingTimer = setTimeout(() => {
+        state.socket.emit('chat:stop_typing', { to: state.activePeer.username });
+      }, 1500);
+    };
+
+    document.getElementById('chat-file-input').onchange = (e) => {
+      const file = e.target.files[0];
+      e.target.value = '';
+      if (!file || !state.activePeer) return;
+
+      const fd = new FormData();
+      fd.append('file', file);
+      const xhr = new XMLHttpRequest();
+      const wrap = document.getElementById('upload-progress');
+      const bar = document.getElementById('upload-bar');
+      const pctEl = document.getElementById('upload-pct');
+      wrap.classList.remove('hidden');
+
+      xhr.open('POST', '/api/upload');
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const p = Math.round((ev.loaded / ev.total) * 100);
+          bar.style.width = `${p}%`;
+          pctEl.textContent = `${p}%`;
         }
-        state.selectedFiles.push(f);
-      }
-      pulseBoost = 0.8;
-      renderQueue();
-    }
-
-    document.getElementById('btn-clear-queue').addEventListener('click', () => {
-      state.selectedFiles = [];
-      renderQueue();
-    });
-
-    dropzone.addEventListener('click', () => fileInput.click());
-    fileInput.addEventListener('change', (e) => { addFiles(e.target.files); fileInput.value = ''; });
-    dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('drop-active'); });
-    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drop-active'));
-    dropzone.addEventListener('drop', (e) => { e.preventDefault(); dropzone.classList.remove('drop-active'); addFiles(e.dataTransfer.files); });
-    window.addEventListener('paste', (e) => {
-      const items = e.clipboardData && e.clipboardData.items;
-      if (!items) return;
-      const pasted = [];
-      for (const item of items) {
-        if (item.kind === 'file') pasted.push(item.getAsFile());
-      }
-      if (pasted.length > 0) addFiles(pasted);
-    });
-
-    function uploadWithProgress(fd) {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        const wrap = document.getElementById('progress-wrap');
-        const bar = document.getElementById('progress-bar');
-        const txt = document.getElementById('progress-text');
-        wrap.classList.remove('hidden');
-        xhr.open('POST', '/api/drops');
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) {
-            const pct = Math.round((e.loaded / e.total) * 100);
-            bar.style.width = `${pct}%`;
-            txt.textContent = `${pct}% (${formatBytes(e.loaded)} / ${formatBytes(e.total)})`;
-          }
-        };
-        xhr.onload = () => {
-          wrap.classList.add('hidden');
-          if (xhr.status >= 200 && xhr.status < 300) resolve(JSON.parse(xhr.responseText));
-          else reject(new Error(xhr.responseText));
-        };
-        xhr.onerror = () => { wrap.classList.add('hidden'); reject(new Error('Network error')); };
-        xhr.send(fd);
-      });
-    }
-
-    document.getElementById('btn-generate').addEventListener('click', async () => {
-      const isFiles = state.activeType === 'files';
-      const titleInput = document.getElementById('input-title').value.trim();
-      const textVal = document.getElementById('input-text').value;
-
-      if (isFiles && state.selectedFiles.length === 0) { showToast('Pehle kam az kam 1 file, photo ya video select karein!'); return; }
-      if (!isFiles && !textVal.trim()) { showToast('Pehle code ya message likhein!'); return; }
-
-      let code = '';
-      if (state.serverMode) {
-        try {
-          let data;
-          if (isFiles) {
-            const fd = new FormData();
-            state.selectedFiles.forEach((f) => fd.append('files', f));
-            if (titleInput) fd.append('title', titleInput);
-            data = await uploadWithProgress(fd);
-          } else {
-            const res = await fetch('/api/drops', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ type: state.activeType, title: titleInput || `${state.activeType.toUpperCase()} Transfer`, lang: document.getElementById('code-lang').value, content: textVal })
-            });
-            data = await res.json();
-          }
-          code = data.code;
-          await loadServerDrops();
-        } catch (err) {
-          showToast('Upload failed! Check server.');
-          return;
-        }
-      } else {
-        code = `LT-${Math.floor(1000 + Math.random() * 9000)}`;
-        if (isFiles) {
-          const files = state.selectedFiles.map((f) => ({
-            type: f.type.startsWith('image/') ? 'photo' : (f.type.startsWith('video/') ? 'video' : 'file'),
-            fileName: f.name,
-            fileSize: f.size,
-            contentUrl: URL.createObjectURL(f)
-          }));
-          state.drops[code] = {
-            code,
-            type: files.length === 1 ? files[0].type : 'bundle',
-            title: titleInput || (files.length === 1 ? files[0].fileName : `${files.length} Files Bundle`),
-            files
-          };
+      };
+      xhr.onload = () => {
+        wrap.classList.add('hidden');
+        if (xhr.status >= 200 && xhr.status < 300) {
+          const info = JSON.parse(xhr.responseText);
+          state.socket.emit('chat:send', {
+            to: state.activePeer.username,
+            type: info.mediaType,
+            fileUrl: info.fileUrl,
+            fileName: info.fileName,
+            fileSize: info.fileSize
+          });
         } else {
-          state.drops[code] = {
-            code, type: state.activeType, lang: document.getElementById('code-lang').value,
-            title: titleInput || `${state.activeType.toUpperCase()} Transfer`, content: textVal
-          };
+          showToast('Upload failed!');
         }
-        renderRecent(Object.values(state.drops).reverse());
-      }
+      };
+      xhr.onerror = () => { wrap.classList.add('hidden'); showToast('Upload error'); };
+      xhr.send(fd);
+    };
 
-      pulseBoost = 1.4;
-      const shareUrl = `${window.location.origin}${window.location.pathname}?code=${code}`;
-      document.getElementById('empty-result').classList.add('hidden');
-      document.getElementById('result-box').classList.remove('hidden');
-      document.getElementById('out-code').textContent = code;
-      document.getElementById('out-link').value = shareUrl;
-      const waText = encodeURIComponent(`*Luqman Transfer*\nCode: ${code}\nOpen Link: ${shareUrl}`);
-      document.getElementById('btn-whatsapp').href = `https://wa.me/?text=${waText}`;
-      showToast(`Luqman Transfer Ready: ${code}`);
+    document.querySelectorAll('.st-color').forEach((b) => {
+      b.onclick = () => { state.statusBg = b.dataset.bg; };
     });
 
-    document.getElementById('btn-copy-code').addEventListener('click', () => copyText(document.getElementById('out-code').textContent));
-    document.getElementById('btn-copy-link').addEventListener('click', () => copyText(document.getElementById('out-link').value));
-    document.getElementById('btn-test-open').addEventListener('click', () => {
-      switchTab('receive');
-      const link = document.getElementById('out-link').value;
-      document.getElementById('input-lookup').value = link;
-      openLookup(link);
-    });
-
-    function renderRecent(items) {
-      document.getElementById('drop-count').textContent = items.length;
-      const list = document.getElementById('recent-list');
-      list.innerHTML = items.map((d) => `
-        <button data-open="${d.code}" class="recent-item w-full text-left px-3 py-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/5 flex items-center justify-between gap-2 cursor-pointer">
-          <div class="truncate">
-            <span class="font-bold text-amber-300 mono mr-1.5">${d.code}</span>
-            <span class="text-slate-200 font-medium">${d.title}</span>
-          </div>
-          <span class="text-[10px] uppercase px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 font-bold shrink-0">${d.type}</span>
-        </button>
-      `).join('');
-      list.querySelectorAll('.recent-item').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          switchTab('receive');
-          document.getElementById('input-lookup').value = btn.dataset.open;
-          openLookup(btn.dataset.open);
-        });
+    document.getElementById('btn-post-text-status').onclick = async () => {
+      const text = document.getElementById('status-text-input').value.trim();
+      if (!text) return;
+      const res = await fetch('/api/statuses', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, bgColor: state.statusBg })
       });
-    }
-
-    async function openLookup(raw) {
-      const val = (raw || '').trim();
-      const match = val.match(/LT-\d+/i);
-      const code = match ? match[0].toUpperCase() : val.toUpperCase();
-
-      const card = document.getElementById('viewer-card');
-      const err = document.getElementById('viewer-error');
-      const body = document.getElementById('viewer-body');
-      const copyBtn = document.getElementById('btn-copy-content');
-
-      let item = null;
-      if (state.serverMode && code) {
-        try {
-          const res = await fetch(`/api/drops/${encodeURIComponent(code)}`);
-          if (res.ok) {
-            const data = await res.json();
-            item = data.item;
-          }
-        } catch (e) {}
-      } else if (code) {
-        item = state.drops[code] || null;
+      if (res.ok) {
+        document.getElementById('status-text-input').value = '';
+        showToast('Status posted!');
+        loadStatuses();
       }
+    };
 
-      if (!item) {
-        card.classList.add('hidden');
-        err.classList.remove('hidden');
+    document.getElementById('status-media-input').onchange = async (e) => {
+      const f = e.target.files[0];
+      e.target.value = '';
+      if (!f) return;
+      const fd = new FormData();
+      fd.append('media', f);
+      const res = await fetch('/api/statuses', { method: 'POST', body: fd });
+      if (res.ok) {
+        showToast('Status posted!');
+        loadStatuses();
+      }
+    };
+
+    async function loadStatuses() {
+      const res = await fetch('/api/statuses');
+      if (!res.ok) return;
+      const data = await res.json();
+      const box = document.getElementById('statuses-list');
+      const list = data.statuses || [];
+      if (list.length === 0) {
+        box.innerHTML = `<div class="text-xs text-sub p-4 text-center">Abhi koi status nahi hai.</div>`;
         return;
       }
+      box.innerHTML = list.map((g, idx) => {
+        const u = g.user;
+        const latest = g.items[g.items.length - 1];
+        const init = (u.displayName || u.username)[0].toUpperCase();
+        const av = u.avatarUrl
+          ? `<img src="${u.avatarUrl}" class="w-11 h-11 rounded-full object-cover border-2 border-[#25D366]" />`
+          : `<div class="w-11 h-11 rounded-full bg-[#008069] text-white flex items-center justify-center font-bold border-2 border-[#25D366]">${init}</div>`;
+        return `
+          <button data-st="${idx}" class="st-group w-full p-2.5 rounded-xl wa-hover flex items-center gap-3 text-left cursor-pointer">
+            ${av}
+            <div>
+              <div class="font-bold text-sm">${u.displayName}</div>
+              <div class="text-[11px] text-sub">${g.items.length} update(s) • ${formatTime(latest.createdAt)}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
 
-      pulseBoost = 1.1;
-      err.classList.add('hidden');
-      card.classList.remove('hidden');
-      document.getElementById('view-badge').textContent = item.type.toUpperCase();
-      document.getElementById('view-title').textContent = item.title;
-      copyBtn.classList.add('hidden');
-      body.innerHTML = '';
+      box.querySelectorAll('.st-group').forEach((btn) => {
+        btn.onclick = () => {
+          const g = list[Number(btn.dataset.st)];
+          const latest = g.items[g.items.length - 1];
+          document.getElementById('status-viewer-header').textContent = `${g.user.displayName} • ${formatTime(latest.createdAt)}`;
+          const vc = document.getElementById('status-viewer-content');
+          vc.style.background = latest.type === 'text' ? latest.bgColor : '#000';
+          if (latest.type === 'photo') vc.innerHTML = `<img src="${latest.fileUrl}" class="max-h-[70vh] rounded-xl" />`;
+          else if (latest.type === 'video') vc.innerHTML = `<video src="${latest.fileUrl}" controls autoplay playsinline class="max-h-[70vh] rounded-xl"></video>`;
+          else vc.innerHTML = `<div class="text-xl font-bold">${escapeHtml(latest.text)}</div>`;
+          document.getElementById('status-modal').classList.remove('hidden');
+        };
+      });
+    }
+    document.getElementById('btn-close-status').onclick = () => document.getElementById('status-modal').classList.add('hidden');
 
-      const filesList = item.files || (item.contentUrl ? [{ type: item.type, fileName: item.fileName, fileSize: item.fileSize, contentUrl: item.contentUrl }] : null);
+    async function loadCalls() {
+      const res = await fetch('/api/calls');
+      if (!res.ok) return;
+      const data = await res.json();
+      const box = document.getElementById('pane-calls');
+      const calls = data.calls || [];
+      if (calls.length === 0) {
+        box.innerHTML = `<div class="p-6 text-center text-xs text-sub">Abhi koi call history nahi hai.</div>`;
+        return;
+      }
+      box.innerHTML = calls.map((c) => `
+        <div class="px-4 py-3 flex items-center justify-between">
+          <div>
+            <div class="font-bold text-sm">${c.peer.displayName}</div>
+            <div class="text-xs text-sub">${c.direction === 'outgoing' ? '↗ Outgoing' : '↙ Incoming'} ${c.callType} call • ${formatTime(c.createdAt)}</div>
+          </div>
+          <button onclick="startCall('${c.peer.username}', '${c.callType}')" class="text-lg cursor-pointer">${c.callType === 'video' ? '📹' : '📞'}</button>
+        </div>
+      `).join('');
+    }
 
-      if (filesList) {
-        filesList.forEach((f) => {
-          const wrap = document.createElement('div');
-          wrap.className = 'bg-slate-950/85 rounded-xl p-3 border border-white/10 space-y-2.5';
+    function connectSocket() {
+      state.socket = io({ auth: { token: state.token } });
 
-          const top = document.createElement('div');
-          top.className = 'flex items-center justify-between gap-2';
-          top.innerHTML = `<div class="truncate text-xs font-bold text-white">${f.fileName || 'File'} <span class="text-slate-400 font-normal">(${formatBytes(f.fileSize || 0)})</span></div>`;
-          const dl = document.createElement('a');
-          dl.href = f.contentUrl;
-          dl.download = f.fileName || 'luqman-transfer-file';
-          dl.className = 'shrink-0 px-3 py-1 rounded-lg bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-[11px]';
-          dl.textContent = 'Download Original';
-          top.appendChild(dl);
-          wrap.appendChild(top);
+      state.socket.on('contacts:refresh', () => loadContacts());
+      state.socket.on('status:new', () => loadStatuses());
 
-          if (f.type === 'photo') {
-            const img = document.createElement('img');
-            img.src = f.contentUrl;
-            img.className = 'max-h-[55vh] mx-auto rounded-lg object-contain';
-            wrap.appendChild(img);
-          } else if (f.type === 'video') {
-            const vid = document.createElement('video');
-            vid.src = f.contentUrl;
-            vid.controls = true;
-            vid.playsInline = true;
-            vid.preload = 'metadata';
-            vid.className = 'max-h-[55vh] w-full rounded-lg bg-black';
-            wrap.appendChild(vid);
+      state.socket.on('user:presence', ({ username, online, lastSeen }) => {
+        const c = state.contacts.find((x) => x.username === username);
+        if (c) {
+          c.online = online;
+          if (lastSeen) c.lastSeen = lastSeen;
+          renderContacts();
+        }
+        if (state.activePeer && state.activePeer.username === username) {
+          state.activePeer.online = online;
+          if (lastSeen) state.activePeer.lastSeen = lastSeen;
+          updateChatHeaderStatus();
+        }
+      });
+
+      state.socket.on('chat:new', (msg) => {
+        const me = state.user.username;
+        const peerName = msg.from === me ? msg.to : msg.from;
+        if (state.activePeer && state.activePeer.username === peerName) {
+          if (!state.messages.some((m) => m.id === msg.id)) {
+            state.messages.push(msg);
+            renderMessages();
           }
-          body.appendChild(wrap);
-        });
-      } else {
-        const pre = document.createElement('pre');
-        pre.className = `bg-slate-950/85 rounded-xl p-3 border border-white/10 text-xs text-slate-100 whitespace-pre-wrap break-words max-h-[55vh] overflow-y-auto ${item.type === 'code' ? 'mono text-sky-200' : 'leading-relaxed'}`;
-        pre.textContent = item.content;
-        body.appendChild(pre);
-        copyBtn.classList.remove('hidden');
-        copyBtn.onclick = () => copyText(item.content);
+          if (msg.from === peerName) {
+            state.socket.emit('chat:mark_read', { peer: peerName });
+            document.getElementById('typing-popup').classList.add('hidden');
+            updateChatHeaderStatus(false);
+          }
+        } else if (msg.to === me) {
+          showToast(`New message from @${msg.from}`);
+        }
+        loadContacts();
+      });
+
+      state.socket.on('chat:typing', ({ from }) => {
+        if (state.activePeer && state.activePeer.username === from) {
+          updateChatHeaderStatus(true);
+          document.getElementById('typing-popup-text').textContent = `${state.activePeer.displayName} is typing`;
+          document.getElementById('typing-popup').classList.remove('hidden');
+          clearTimeout(state.peerTypingTimer);
+          state.peerTypingTimer = setTimeout(() => {
+            document.getElementById('typing-popup').classList.add('hidden');
+            updateChatHeaderStatus(false);
+          }, 2500);
+        }
+      });
+
+      state.socket.on('chat:stop_typing', ({ from }) => {
+        if (state.activePeer && state.activePeer.username === from) {
+          document.getElementById('typing-popup').classList.add('hidden');
+          updateChatHeaderStatus(false);
+        }
+      });
+
+      state.socket.on('chat:delivered_ack', ({ by }) => {
+        if (state.activePeer && state.activePeer.username === by) {
+          state.messages.forEach((m) => { if (m.from === state.user.username && m.status === 'sent') m.status = 'delivered'; });
+          renderMessages();
+        }
+      });
+
+      state.socket.on('chat:read_ack', ({ by }) => {
+        if (state.activePeer && state.activePeer.username === by) {
+          state.messages.forEach((m) => { if (m.from === state.user.username) m.status = 'read'; });
+          renderMessages();
+        }
+      });
+
+      state.socket.on('call:incoming', ({ from, offer, callType }) => {
+        state.callPeer = from.username;
+        state.callType = callType;
+        state.incomingOffer = offer;
+        document.getElementById('inc-avatar').textContent = (from.displayName || from.username)[0].toUpperCase();
+        document.getElementById('inc-name').textContent = from.displayName || from.username;
+        document.getElementById('inc-type').textContent = callType === 'video' ? 'Incoming Video Call' : 'Incoming Voice Call';
+        document.getElementById('incoming-call-modal').classList.remove('hidden');
+      });
+
+      state.socket.on('call:answered', async ({ answer }) => {
+        if (state.pc) {
+          await state.pc.setRemoteDescription(new RTCSessionDescription(answer));
+          document.getElementById('call-status-text').textContent = 'Connected';
+        }
+      });
+
+      state.socket.on('call:ice', async ({ candidate }) => {
+        if (state.pc && candidate) {
+          try { await state.pc.addIceCandidate(new RTCIceCandidate(candidate)); } catch {}
+        }
+      });
+
+      state.socket.on('call:rejected', () => {
+        showToast('Call declined');
+        cleanupCall();
+      });
+
+      state.socket.on('call:ended', () => {
+        showToast('Call ended');
+        cleanupCall();
+      });
+    }
+
+    const rtcConfig = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
+
+    async function setupPeerConnection(targetUser, callType) {
+      state.localStream = await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: callType === 'video'
+      });
+      document.getElementById('local-video').srcObject = state.localStream;
+      document.getElementById('local-video').classList.toggle('hidden', callType !== 'video');
+
+      const pc = new RTCPeerConnection(rtcConfig);
+      state.localStream.getTracks().forEach((t) => pc.addTrack(t, state.localStream));
+      pc.ontrack = (e) => {
+        document.getElementById('remote-video').srcObject = e.streams[0];
+      };
+      pc.onicecandidate = (e) => {
+        if (e.candidate) state.socket.emit('call:ice', { to: targetUser, candidate: e.candidate });
+      };
+      state.pc = pc;
+      return pc;
+    }
+
+    async function startCall(targetUser, callType) {
+      try {
+        state.callPeer = targetUser;
+        state.callType = callType;
+        document.getElementById('call-peer-title').textContent = `@${targetUser}`;
+        document.getElementById('call-status-text').textContent = 'Ringing...';
+        document.getElementById('active-call-modal').classList.remove('hidden');
+        const pc = await setupPeerConnection(targetUser, callType);
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        state.socket.emit('call:offer', { to: targetUser, offer, callType });
+      } catch {
+        showToast('Mic/Camera permission allow karein!');
+        cleanupCall();
       }
     }
 
-    document.getElementById('btn-open-drop').addEventListener('click', () => {
-      openLookup(document.getElementById('input-lookup').value);
-    });
+    document.getElementById('btn-voice-call').onclick = () => state.activePeer && startCall(state.activePeer.username, 'voice');
+    document.getElementById('btn-video-call').onclick = () => state.activePeer && startCall(state.activePeer.username, 'video');
+
+    document.getElementById('btn-accept-call').onclick = async () => {
+      document.getElementById('incoming-call-modal').classList.add('hidden');
+      document.getElementById('call-peer-title').textContent = `@${state.callPeer}`;
+      document.getElementById('call-status-text').textContent = 'Connected';
+      document.getElementById('active-call-modal').classList.remove('hidden');
+      try {
+        const pc = await setupPeerConnection(state.callPeer, state.callType);
+        await pc.setRemoteDescription(new RTCSessionDescription(state.incomingOffer));
+        const answer = await pc.createAnswer();
+        await pc.setLocalDescription(answer);
+        state.socket.emit('call:answer', { to: state.callPeer, answer });
+      } catch {
+        showToast('Mic/Camera permission allow karein!');
+        cleanupCall();
+      }
+    };
+
+    document.getElementById('btn-reject-call').onclick = () => {
+      document.getElementById('incoming-call-modal').classList.add('hidden');
+      if (state.callPeer) state.socket.emit('call:reject', { to: state.callPeer });
+      state.callPeer = null;
+    };
+
+    document.getElementById('btn-end-call').onclick = () => {
+      if (state.callPeer) state.socket.emit('call:end', { to: state.callPeer });
+      cleanupCall();
+    };
+
+    document.getElementById('btn-mute-mic').onclick = () => {
+      if (!state.localStream) return;
+      state.micMuted = !state.micMuted;
+      state.localStream.getAudioTracks().forEach((t) => { t.enabled = !state.micMuted; });
+      document.getElementById('btn-mute-mic').textContent = state.micMuted ? '🔇 Unmute' : '🎙️ Mute';
+    };
+
+    document.getElementById('btn-toggle-cam').onclick = () => {
+      if (!state.localStream) return;
+      state.camOff = !state.camOff;
+      state.localStream.getVideoTracks().forEach((t) => { t.enabled = !state.camOff; });
+      document.getElementById('btn-toggle-cam').textContent = state.camOff ? '🚫 Cam Off' : '📷 Cam';
+    };
+
+    function cleanupCall() {
+      document.getElementById('active-call-modal').classList.add('hidden');
+      document.getElementById('incoming-call-modal').classList.add('hidden');
+      if (state.pc) { state.pc.close(); state.pc = null; }
+      if (state.localStream) { state.localStream.getTracks().forEach((t) => t.stop()); state.localStream = null; }
+      state.callPeer = null;
+    }
 
     (async () => {
-      await initBackend();
-      const params = new URLSearchParams(window.location.search);
-      const qCode = params.get('code');
-      if (qCode) {
-        switchTab('receive');
-        document.getElementById('input-lookup').value = qCode;
-        openLookup(qCode);
-      }
+      try {
+        const res = await fetch('/api/me');
+        if (res.ok) {
+          const data = await res.json();
+          enterApp(data.user);
+        }
+      } catch {}
     })();
   </script>
 </body>

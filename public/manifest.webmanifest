@@ -1,11 +1,11 @@
 {
-  "name": "Luqman Transfer",
-  "short_name": "Luqman Transfer",
-  "description": "Luqman Transfer — Share 4K 60fps Videos, Original Photos, 1GB+ Files, Code & Messages.",
+  "name": "LT Chat",
+  "short_name": "LT Chat",
+  "description": "LT Chat — Private Messaging, Status, 4K Media, Voice & Video Calls.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#020617",
-  "theme_color": "#0ea5e9",
+  "background_color": "#ffffff",
+  "theme_color": "#008069",
   "icons": [
     {
       "src": "/icon.svg",
